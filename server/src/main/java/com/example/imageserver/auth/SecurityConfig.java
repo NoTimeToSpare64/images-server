@@ -28,12 +28,13 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 /**
  * Who may do what:
  * <ul>
- *     <li>Everyone (also anonymous): GET/HEAD on /api/** (except bulk upload progress), the
- *     OpenAPI docs and Swagger UI, and the auth endpoints (GET /api/auth/me, POST /api/auth/login,
- *     POST /api/auth/logout).</li>
+ *     <li>Everyone (also anonymous): GET/HEAD on /api/** (except bulk upload progress and the visitor
+ *     statistics), the OpenAPI docs and Swagger UI, the auth endpoints (GET /api/auth/me,
+ *     POST /api/auth/login, POST /api/auth/logout) and POST /api/visits (with a CSRF token).</li>
  *     <li>Everyone: GET /actuator/health (only {"status":"UP"}; administrators also get the details)
  *     and GET /actuator/info.</li>
- *     <li>Administrators only: every POST/PUT/PATCH/DELETE under /api/**, GET /api/images/bulk/**, and the
+ *     <li>Administrators only: every other POST/PUT/PATCH/DELETE under /api/**, GET /api/images/bulk/**,
+ *     GET /api/analytics, and the
  *     other actuator endpoints (/actuator/metrics, /actuator/prometheus). Endpoints that are not exposed
  *     (env, beans, ...) give administrators a 404.</li>
  *     <li>Everything else is denied (fail closed): an unknown path or method gets 401 for anonymous
@@ -77,6 +78,9 @@ public class SecurityConfig {
                         // Bulk upload progress is only for the administrator who started it
                         .requestMatchers(HttpMethod.GET, "/api/images/bulk/**").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.HEAD, "/api/images/bulk/**").hasRole(ADMIN)
+                        // Visitor statistics are for administrators; recording a visit is public
+                        .requestMatchers(HttpMethod.GET, "/api/analytics", "/api/analytics/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/visits").permitAll()
                         // Reading is public
                         .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/**").permitAll()

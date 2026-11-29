@@ -49,6 +49,8 @@ export type HomeSlot = keyof components['schemas']['HomeSlots']
 export type Tag = components['schemas']['TagResponse']
 export type ImageRequest = components['schemas']['ImageRequest']
 export type ImagePage = components['schemas']['PageResponseImageResponse']
+export type Analytics = components['schemas']['AnalyticsResponse']
+export type NamedCount = components['schemas']['NamedCount']
 
 /** Error format of the server (RFC 9457 Problem Details). */
 export interface Problem {

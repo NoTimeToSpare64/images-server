@@ -33,6 +33,7 @@ import {
 import { useRouter } from 'vue-router'
 
 import type { CharacterSummary, Image } from '@/api/client'
+import { trackImageView } from '@/api/visits'
 import { type Point, useZoomPan } from '@/composables/useZoomPan'
 import { useAuth } from '@/stores/auth'
 import { SLIDESHOW_INTERVALS, useDisplayPrefs } from '@/stores/displayPrefs'
@@ -262,8 +263,18 @@ function close() {
   selectedId.value = null
 }
 
-/** Character chip in the details: close the viewer and show all images of that character */
 const router = useRouter()
+
+// Visitor statistics: every image shown counts as a view (also when browsing or in the slideshow)
+watch(
+  () => current.value?.id,
+  (id) => {
+    if (id) trackImageView(id, router.currentRoute.value.path)
+  },
+  { immediate: true },
+)
+
+/** Character chip in the details: close the viewer and show all images of that character */
 function showCharacter(character: CharacterSummary) {
   close()
   void router.push({ path: '/gallery', query: { characters: character.id } })

@@ -121,6 +121,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/visits': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Record a page view or image view
+     * @description Sent by the web client. Public (with the CSRF token), always 204: bots, administrators, Do Not Track / Global Privacy Control and too many requests are silently ignored. No IP address or cookie is stored.
+     */
+    post: operations['recordVisit']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/images': {
     parameters: {
       query?: never
@@ -363,6 +383,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/analytics': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Visitor statistics (administrators only)
+     * @description From 'from' up to and including 'to' (days in app.analytics.time-zone); default: the last 30 days. At most 366 days.
+     */
+    get: operations['statistics']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -451,6 +491,14 @@ export interface components {
       dominantColor?: string
       blurhash?: string
     }
+    VisitRequest: {
+      /** @enum {string} */
+      type: 'PAGE' | 'IMAGE'
+      path: string
+      /** Format: uuid */
+      imageId?: string
+      referrer?: string
+    }
     BulkUploadRequest: {
       artist?: string
       description?: string
@@ -535,6 +583,59 @@ export interface components {
       totalPages: number
       first: boolean
       last: boolean
+    }
+    AnalyticsResponse: {
+      /** Format: date */
+      from: string
+      /** Format: date */
+      to: string
+      totals: components['schemas']['Counts']
+      days: components['schemas']['DayCounts'][]
+      topPages: components['schemas']['PageCount'][]
+      topImages: components['schemas']['ImageCount'][]
+      referrers: components['schemas']['NamedCount'][]
+      browsers: components['schemas']['NamedCount'][]
+      operatingSystems: components['schemas']['NamedCount'][]
+      devices: components['schemas']['NamedCount'][]
+    }
+    Counts: {
+      /** Format: int64 */
+      pageViews: number
+      /** Format: int64 */
+      imageViews: number
+      /** Format: int64 */
+      visitors: number
+    }
+    DayCounts: {
+      /** Format: date */
+      date: string
+      /** Format: int64 */
+      pageViews: number
+      /** Format: int64 */
+      imageViews: number
+      /** Format: int64 */
+      visitors: number
+    }
+    ImageCount: {
+      /** Format: uuid */
+      imageId: string
+      image?: components['schemas']['ImageSummary']
+      /** Format: int64 */
+      views: number
+      /** Format: int64 */
+      visitors: number
+    }
+    NamedCount: {
+      name: string
+      /** Format: int64 */
+      visitors: number
+    }
+    PageCount: {
+      path: string
+      /** Format: int64 */
+      views: number
+      /** Format: int64 */
+      visitors: number
     }
     /** @description The image of every home page slot; null when no image was chosen. */
     HomeSlots: {
@@ -810,6 +911,28 @@ export interface operations {
     responses: {
       /** @description OK */
       200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  recordVisit: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VisitRequest']
+      }
+    }
+    responses: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown
         }
@@ -1178,6 +1301,31 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AuthStatus']
+        }
+      }
+    }
+  }
+  statistics: {
+    parameters: {
+      query?: {
+        /** @description First day, e.g. 2026-11-01 */
+        from?: string
+        /** @description Last day (inclusive); default today */
+        to?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnalyticsResponse']
         }
       }
     }

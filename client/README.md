@@ -54,10 +54,12 @@ src/
 │   ├── CharacterSelect  Multi-select for characters (server-side search, avatars); filter + dialogs
 │   ├── CharacterAvatar  Profile thumbnail or coloured initials
 │   ├── ImagePickerDialog  Choose an image (search, pages, optional character filter)
+│   ├── dashboard/       DailyChart (bars per day) and RankedList (top lists) for the dashboard
 │   └── UploadDialog, LoginDialog, ImageEditDialog, ImageDeleteDialog,
 │       CharacterDialog, CharacterDeleteDialog   (loaded on first use)
 ├── utils/characters.ts  Initials and a stable colour per name
-├── views/               Pages: HomeView, GalleryView, CharactersView (each lazy-loaded by the router)
+├── views/               Pages: HomeView, GalleryView, CharactersView, DashboardView (admins only;
+│                        each lazy-loaded by the router)
 ├── stores/              Pinia: auth, notifications (snackbar), display preferences (incl. theme
 │                        and slideshow interval), running bulk upload
 ├── plugins/vuetify.ts   Themes (dark/light), icons, locale, defaults
@@ -117,6 +119,10 @@ Images are linked to the **characters** they show; an image can show several. A 
 - **Characters page** (`/characters`, [CharactersView.vue](src/views/CharactersView.vue); the old `/category` redirects there): a grid of cards with the profile image (or coloured initials), name, aliases, description and number of images. The search field matches names and aliases and, like the page number, is stored in the URL. Clicking a card opens the gallery filtered on that character (`/gallery?characters=<id>`).
 - **In the viewer**, the details panel shows the image's characters; clicking one closes the viewer and shows all images of that character.
 - **Administrators** create characters with **New character** and edit or delete them with the buttons on each card ([CharacterDialog.vue](src/components/CharacterDialog.vue)). Aliases are entered as chips. **Choose image** for the profile image opens the image picker limited to the character's own images (a switch shows all images). Server validation errors appear under the fields; a duplicate name shows the server's message under the name. Deleting a character keeps its images; only the link is removed.
+
+**Dashboard** (`/dashboard`, [DashboardView.vue](src/views/DashboardView.vue), administrators only: the route guard sends others to the home page, and the menu link only appears for administrators): visitors, page views and images viewed for the last 7, 30 or 90 days, a bar chart per day (hover a bar for its numbers, or open **Show as table**), the most viewed images and pages, where visitors came from, and their devices, browsers and operating systems. The data comes from [visits.ts](src/api/visits.ts): the router reports one page view per page (not for every filter change in the query string), and the viewer reports every image it shows. Administrators are never counted; see the server README for the privacy details.
+
+**Image quality** in the gallery bar: which version the tiles load. **Thumbnail** (max 400 px, fast) is the default; tall, narrow images can look blurry in a wide column, so **Medium** (max 1200 px) is sharper, and **Original** loads the full file (heavy with many images per page).
 
 **Image picker** ([ImagePickerDialog.vue](src/components/ImagePickerDialog.vue)): reusable dialog with a name search, pages of thumbnails and the current image highlighted. Each thumbnail is a button labelled with the image name, so it works with the keyboard. It is used for the home page slots and for profile images.
 

@@ -1,5 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { trackPageView } from '@/api/visits'
+import { useAuth } from '@/stores/auth'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** Only for administrators; others are sent to the home page */
+    admin?: boolean
+  }
+}
+
 // Every page is its own chunk: the first visit only downloads the page that is opened.
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -11,10 +21,30 @@ const router = createRouter({
       name: 'characters',
       component: () => import('@/views/CharactersView.vue'),
     },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: () => import('@/views/DashboardView.vue'),
+      meta: { admin: true },
+    },
     // the old categories page (categories were replaced by characters)
     { path: '/category', redirect: '/characters' },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
+})
+
+router.beforeEach(async (to) => {
+  if (!to.meta.admin) return true
+  const auth = useAuth()
+  await auth.whenLoaded()
+  return auth.admin ? true : { name: 'home' }
+})
+
+// Visitor statistics: one page view per page, not for every filter change (query string)
+router.afterEach((to, from, failure) => {
+  if (failure) return
+  const initial = from.matched.length === 0
+  if (initial || to.path !== from.path) trackPageView(to.path)
 })
 
 export default router

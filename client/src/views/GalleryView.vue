@@ -18,7 +18,8 @@ const { data, isPending, isFetching, isError, error, refetch } = useImages(filte
 const favorite = useToggleFavorite()
 const notifications = useNotifications()
 const auth = useAuth()
-const { layout, masonryColumns, showName, showArtist, showDate } = storeToRefs(useDisplayPrefs())
+const { layout, masonryColumns, showName, showArtist, showDate, imageQuality } =
+  storeToRefs(useDisplayPrefs())
 
 const images = computed(() => data.value?.content ?? [])
 const total = computed(() => data.value?.totalElements ?? 0)
@@ -69,6 +70,7 @@ const tileProps = (image: Image) => ({
   showName: showName.value,
   showArtist: showArtist.value,
   showDate: showDate.value,
+  quality: imageQuality.value,
   favoritePending: isFavoritePending(image),
   canFavorite: auth.admin,
 })

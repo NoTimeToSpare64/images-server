@@ -16,6 +16,7 @@ import {
   DEFAULT_HIDDEN_CONTROLS,
   GALLERY_CONTROLS,
   type GalleryControl,
+  IMAGE_QUALITY_OPTIONS,
   LAYOUT_OPTIONS,
   MASONRY_COLUMN_OPTIONS,
   useDisplayPrefs,
@@ -36,7 +37,7 @@ const props = defineProps<{
 }>()
 
 const { filters, update: updateFilters, reset: resetFilters, activeCount } = useImageFilters()
-const { layout, masonryColumns, showName, showArtist, showDate, hiddenControls } =
+const { layout, masonryColumns, imageQuality, showName, showArtist, showDate, hiddenControls } =
   storeToRefs(useDisplayPrefs())
 
 function scrollUp() {
@@ -66,7 +67,11 @@ const filterRowShown = computed(() =>
 )
 const displayRowShown = computed(
   () =>
-    shown('sort') || shown('pageSize') || shown('layout') || (shown('columns') && layout.value === 'masonry'),
+    shown('sort') ||
+    shown('pageSize') ||
+    shown('layout') ||
+    (shown('columns') && layout.value === 'masonry') ||
+    shown('quality'),
 )
 
 const visibleKeys = computed({
@@ -228,6 +233,13 @@ const fieldDefaults = {
           v-model="masonryColumns"
           :items="MASONRY_COLUMN_OPTIONS"
           label="Columns"
+        />
+
+        <v-select
+          v-if="shown('quality')"
+          v-model="imageQuality"
+          :items="IMAGE_QUALITY_OPTIONS"
+          label="Image quality"
         />
       </div>
 

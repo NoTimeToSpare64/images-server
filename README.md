@@ -419,6 +419,30 @@ Custom metrics:
 |---|---|---|
 | GET | `/api/tags` | Tags with image count, most used first (`search`, `limit`), handy for autocomplete |
 
+### Visitor statistics (admin dashboard)
+
+The web client reports every page view and every image opened in the viewer; administrators see
+the results on the **Dashboard** page (`/dashboard`, only in the menu for administrators).
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/visits` | Record a visit: `{"type":"PAGE","path":"/gallery","referrer":"..."}` or `{"type":"IMAGE","path":"/gallery","imageId":"..."}`. Public (CSRF token required), always `204` |
+| GET | `/api/analytics` | Statistics per period (`from`, `to` as `YYYY-MM-DD`, default the last 30 days, at most 366): totals, every day, top pages and images, referrers, browsers, operating systems, devices. **Administrators only** |
+
+Privacy by design, so no cookie banner is needed:
+
+- **No cookies, no IP addresses.** A visitor is a SHA-256 hash of IP address + browser + a random
+  secret that only lives in memory and is replaced every day. Unique visitors are therefore counted
+  per day, and nobody can be followed across days. (After a restart the secret is new too, so a
+  visitor from earlier that day counts once more.)
+- Only the path is stored (no query string), only the **host** of the referring site, and only
+  coarse browser/OS/device categories (never the full User-Agent).
+- **Not counted:** bots and HTTP tools, logged-in administrators, and visitors with Do Not Track or
+  Global Privacy Control. At most `app.analytics.max-events-per-minute` per IP address.
+- Visits are **deleted after 90 days** (every night at 03:30 and on startup).
+- Behind a reverse proxy, set `server.forward-headers-strategy: native` (or `framework`) so the
+  visitor's address is used instead of the proxy's.
+
 ### Searching, filtering and sorting (`GET /api/images` and `/api/images/random`)
 
 | Parameter | Example | Meaning |
@@ -550,6 +574,10 @@ Status codes:
 | `app.storage.location` | `./storage/images` | Folder for the files |
 | `app.security.admin.username` | `admin` (`APP_ADMIN_USERNAME`) | Username of the administrator |
 | `app.security.admin.password` | _(empty)_ (`APP_ADMIN_PASSWORD`) | Password of the administrator; empty = generate once |
+| `app.analytics.enabled` | `true` (`APP_ANALYTICS_ENABLED`) | Record visits (the dashboard keeps showing older data) |
+| `app.analytics.retention` | `90d` | Visits older than this are deleted |
+| `app.analytics.max-events-per-minute` | `120` | Per IP address; more are dropped |
+| `app.analytics.time-zone` | _(server's time zone)_ | Time zone of the dashboard's days |
 | `app.cors.allowed-origins` | `http://localhost:5173,...` | Allowed origins for the browser |
 | `management.endpoints.web.exposure.include` | `health, info, metrics, prometheus` | Exposed actuator endpoints (nothing else) |
 | `management.endpoint.health.show-details` | `when-authorized` (role `ADMIN`) | Health details only for administrators |
@@ -563,6 +591,7 @@ server/src/main/java/com/example/imageserver/
 ├── image/       Image entity, search filters, service, controller, DTOs, backfill,
 │                format negotiation (Accept / format=), custom metrics
 ├── tag/         Tag entity, repository, service, controller
+├── analytics/   Visitor statistics: recording visits, anonymous visitor hash, dashboard API, retention
 ├── bulk/        Bulk upload: extract the zip and process each image
 ├── processing/  Image processing: thumbnails, EXIF, GPS removal, blurhash, type detection,
 │                optional WebP/AVIF encoders and HEIC decoder (ImageCodecs, external tools)

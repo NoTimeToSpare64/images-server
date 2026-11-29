@@ -50,6 +50,13 @@ export const queryKeys = {
   characterList: (p: CharacterListParams) => ['characters', 'list', p] as const,
   character: (id: string) => ['characters', 'detail', id] as const,
   tags: (search: string) => ['tags', search] as const,
+  analytics: (p: AnalyticsParams) => ['analytics', p] as const,
+}
+
+/** A period of days, both inclusive (YYYY-MM-DD) */
+export interface AnalyticsParams {
+  from: string
+  to: string
 }
 
 export function useImages(filters: MaybeRefOrGetter<ImageFilters>) {
@@ -209,6 +216,19 @@ export function useSetHomeSlot() {
 }
 
 // ---------- tags and images ----------
+
+/** Visitor statistics (administrators only). */
+export function useAnalytics(params: MaybeRefOrGetter<AnalyticsParams>) {
+  return useQuery({
+    queryKey: computed(() => queryKeys.analytics(toValue(params))),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/analytics', { params: { query: toValue(params) }, signal })),
+    placeholderData: keepPreviousData,
+    // visits keep coming in: refresh when the admin comes back to the tab
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+  })
+}
 
 /** Tag suggestions for autocomplete. */
 export async function fetchTags(search: string) {

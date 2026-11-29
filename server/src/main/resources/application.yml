@@ -83,6 +83,12 @@ app:
     parallel-jobs: 2               # number of zips processed at the same time; the rest waits in the queue
     queue-capacity: 10             # maximum number of zips in the queue (503 after that)
     keep-finished-jobs: 1h         # how long the result of an upload remains available
+  analytics:
+    # Visitor statistics for the admin dashboard (no cookies, no IP addresses stored).
+    enabled: ${APP_ANALYTICS_ENABLED:true}
+    retention: 90d             # older visits are deleted every night
+    max-events-per-minute: 120 # per IP address; more are dropped
+    # time-zone: Europe/Amsterdam  # the dashboard's days; default: the server's time zone
   cors:
     # Comma-separated list. 5173 = Vite dev server (Vue 3). Credentials (cookies) are allowed
     # for these origins; normally the client goes through the Vite proxy (same origin) anyway.

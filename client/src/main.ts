@@ -24,6 +24,7 @@ app.use(VueQueryPlugin, {
 })
 
 // Who is logged in (decides whether admin-only actions are shown)
-useAuth(pinia).load()
+// (the router may already have started it for an admin-only page; whenLoaded does not ask twice)
+void useAuth(pinia).whenLoaded()
 
 app.mount('#app')

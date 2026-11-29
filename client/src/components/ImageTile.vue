@@ -3,6 +3,7 @@ import { mdiHeart, mdiHeartOutline } from '@mdi/js'
 import { computed } from 'vue'
 
 import type { Image } from '@/api/client'
+import type { ImageQuality } from '@/stores/displayPrefs'
 
 import BlurhashImage from './BlurhashImage.vue'
 
@@ -13,6 +14,8 @@ const props = defineProps<{
   showName: boolean
   showArtist: boolean
   showDate: boolean
+  /** Which version to load (default: the thumbnail) */
+  quality?: ImageQuality
   favoritePending?: boolean
   /** Administrators can toggle the favorite; others only see a small heart on favorites */
   canFavorite?: boolean
@@ -27,6 +30,16 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', {
 const date = computed(() =>
   dateFormat.format(new Date(props.image.takenAt ?? props.image.createdAt)),
 )
+const src = computed(() => {
+  switch (props.quality) {
+    case 'medium':
+      return props.image.mediumUrl
+    case 'original':
+      return props.image.url
+    default:
+      return props.image.thumbnailUrl
+  }
+})
 const hasCaption = computed(() => props.showName || props.showArtist || props.showDate)
 </script>
 
@@ -34,7 +47,7 @@ const hasCaption = computed(() => props.showName || props.showArtist || props.sh
   <article class="tile" :class="shape">
     <button type="button" class="open" :aria-label="`View ${image.name}`" @click="emit('open')">
       <BlurhashImage
-        :src="image.thumbnailUrl"
+        :src="src"
         :alt="image.name"
         :blurhash="image.blurhash"
         :color="image.dominantColor"

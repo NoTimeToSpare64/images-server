@@ -97,6 +97,7 @@ public abstract class AbstractApiTest {
     @BeforeEach
     void clean() throws IOException {
         // The users table is left alone: it holds the admin created on startup.
+        jdbc.update("delete from visit_events");
         jdbc.update("delete from image_tags");
         jdbc.update("delete from tags");
         jdbc.update("delete from image_characters");

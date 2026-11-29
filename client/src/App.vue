@@ -2,6 +2,7 @@
 import {
   mdiAccountCircle,
   mdiAccountGroupOutline,
+  mdiChartBar,
   mdiHomeOutline,
   mdiLogin,
   mdiLogout,
@@ -10,7 +11,7 @@ import {
   mdiWeatherNight,
   mdiWeatherSunny,
 } from '@mdi/js'
-import { defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
 import { useTheme } from 'vuetify'
 
@@ -56,11 +57,13 @@ function toggleTheme() {
   prefs.theme = prefs.theme === 'dark' ? 'light' : 'dark'
 }
 
-const navItems = [
+const navItems = computed(() => [
   { to: '/', label: 'Home', icon: mdiHomeOutline },
   { to: '/gallery', label: 'Gallery', icon: mdiViewDashboardOutline },
   { to: '/characters', label: 'Characters', icon: mdiAccountGroupOutline },
-]
+  // visitor statistics: administrators only
+  ...(auth.admin ? [{ to: '/dashboard', label: 'Dashboard', icon: mdiChartBar }] : []),
+])
 </script>
 
 <template>
@@ -114,11 +117,13 @@ const navItems = [
             <v-btn
               v-else
               :prepend-icon="mdiUpload"
+              class="upload"
+              aria-label="Upload"
               color="primary"
               variant="tonal"
               @click="upload.dialogOpen = true"
             >
-              Upload
+              <span class="upload-label">Upload</span>
             </v-btn>
           </template>
 
@@ -242,8 +247,19 @@ const navItems = [
     margin-inline-end: 0;
   }
 
-  .nav-label {
+  .nav-label,
+  .upload-label {
     display: none;
+  }
+
+  /* upload: icon only, so the admin's extra Dashboard link still fits on a phone */
+  .upload {
+    min-width: 0;
+    padding-inline: 0.6rem;
+  }
+
+  .upload :deep(.v-btn__prepend) {
+    margin-inline-end: 0;
   }
 }
 </style>

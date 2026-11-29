@@ -27,14 +27,25 @@ export const useAuth = defineStore('auth', () => {
     admin.value = status.authenticated && status.admin
   }
 
-  async function load() {
-    try {
-      apply(await fetchAuthStatus())
-    } catch {
-      apply(LOGGED_OUT) // server unreachable: browse as a guest
-    } finally {
-      loaded.value = true
-    }
+  let loading: Promise<void> | null = null
+
+  function load(): Promise<void> {
+    loading = (async () => {
+      try {
+        apply(await fetchAuthStatus())
+      } catch {
+        apply(LOGGED_OUT) // server unreachable: browse as a guest
+      } finally {
+        loaded.value = true
+      }
+    })()
+    return loading
+  }
+
+  /** Resolves once we know who is logged in (waits for the start-up check, or starts it). */
+  function whenLoaded(): Promise<void> {
+    if (loaded.value) return Promise.resolve()
+    return loading ?? load()
   }
 
   /** Logs in; on failure throws an Error with a message that can be shown as is. */
@@ -76,5 +87,15 @@ export const useAuth = defineStore('auth', () => {
 
   onUnauthorized(sessionExpired)
 
-  return { loaded, authenticated, username, admin, load, login, logout, sessionExpired }
+  return {
+    loaded,
+    authenticated,
+    username,
+    admin,
+    load,
+    whenLoaded,
+    login,
+    logout,
+    sessionExpired,
+  }
 })

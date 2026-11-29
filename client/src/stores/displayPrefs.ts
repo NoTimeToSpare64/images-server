@@ -22,6 +22,18 @@ export const MASONRY_COLUMN_OPTIONS: { title: string; value: number }[] = [
   { title: '8', value: 8 },
 ]
 
+/**
+ * Which version of an image the gallery tiles load. The thumbnail is at most 400px on its
+ * longest side, so a tall, narrow image becomes blurry in a wide column; medium (max 1200px)
+ * or the original are sharp, but heavier to load.
+ */
+export type ImageQuality = 'thumbnail' | 'medium' | 'original'
+export const IMAGE_QUALITY_OPTIONS: { title: string; value: ImageQuality }[] = [
+  { title: 'Thumbnail (fast)', value: 'thumbnail' },
+  { title: 'Medium (sharp)', value: 'medium' },
+  { title: 'Original (heavy)', value: 'original' },
+]
+
 /** The controls of the gallery bar; each one can be hidden via "Customize". */
 export const GALLERY_CONTROLS = [
   { key: 'search', title: 'Search' },
@@ -32,6 +44,7 @@ export const GALLERY_CONTROLS = [
   { key: 'pageSize', title: 'Images per page' },
   { key: 'layout', title: 'Layout' },
   { key: 'columns', title: 'Columns (masonry)' },
+  { key: 'quality', title: 'Image quality' },
   { key: 'favorites', title: 'Favorites' },
   { key: 'captions', title: 'Name, artist and date' },
   { key: 'clear', title: 'Clear' },
@@ -49,6 +62,8 @@ interface Prefs {
   showName: boolean
   showArtist: boolean
   showDate: boolean
+  /** Gallery: which version of the images the tiles load */
+  imageQuality: ImageQuality
   /** Gallery bar: controls that are hidden */
   hiddenControls: GalleryControl[]
   /** Viewer: image fills the screen (stays on while browsing) */
@@ -66,6 +81,7 @@ const DEFAULTS: Prefs = {
   showName: true,
   showArtist: true,
   showDate: false,
+  imageQuality: 'thumbnail',
   hiddenControls: DEFAULT_HIDDEN_CONTROLS,
   viewerFill: false,
   slideshowInterval: 5,
@@ -83,6 +99,7 @@ export const useDisplayPrefs = defineStore('displayPrefs', () => {
   const showName = ref(saved.showName)
   const showArtist = ref(saved.showArtist)
   const showDate = ref(saved.showDate)
+  const imageQuality = ref<ImageQuality>(saved.imageQuality)
   const hiddenControls = ref<GalleryControl[]>(saved.hiddenControls)
   const viewerFill = ref(saved.viewerFill)
   const slideshowInterval = ref<SlideshowInterval>(saved.slideshowInterval)
@@ -94,6 +111,7 @@ export const useDisplayPrefs = defineStore('displayPrefs', () => {
     showName,
     showArtist,
     showDate,
+    imageQuality,
     hiddenControls,
     viewerFill,
     slideshowInterval,
@@ -107,6 +125,7 @@ export const useDisplayPrefs = defineStore('displayPrefs', () => {
         showName: showName.value,
         showArtist: showArtist.value,
         showDate: showDate.value,
+        imageQuality: imageQuality.value,
         hiddenControls: hiddenControls.value,
         viewerFill: viewerFill.value,
         slideshowInterval: slideshowInterval.value,
@@ -124,6 +143,7 @@ export const useDisplayPrefs = defineStore('displayPrefs', () => {
     showName,
     showArtist,
     showDate,
+    imageQuality,
     hiddenControls,
     viewerFill,
     slideshowInterval,
@@ -142,6 +162,9 @@ function load(): Prefs {
       showName: typeof raw.showName === 'boolean' ? raw.showName : DEFAULTS.showName,
       showArtist: typeof raw.showArtist === 'boolean' ? raw.showArtist : DEFAULTS.showArtist,
       showDate: typeof raw.showDate === 'boolean' ? raw.showDate : DEFAULTS.showDate,
+      imageQuality:
+        IMAGE_QUALITY_OPTIONS.find((o) => o.value === raw.imageQuality)?.value ??
+        DEFAULTS.imageQuality,
       hiddenControls: Array.isArray(raw.hiddenControls)
         ? GALLERY_CONTROLS.map((c) => c.key).filter((key) => raw.hiddenControls?.includes(key))
         : [...DEFAULTS.hiddenControls],
