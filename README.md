@@ -167,10 +167,24 @@ The schema is managed with **Flyway**. The SQL files live in [`server/src/main/r
 
 ## Running in IntelliJ
 
-1. *File → Open* → choose the root folder `Image-server`.
+1. *File → Open* → choose the root folder `Image-server` (not `server/`: the shared run configuration lives in `.run/` in the root folder).
 2. If the Maven project is not recognised automatically, right-click `server/pom.xml` → *Add as Maven Project*.
-3. Run `ImageServerApplication` (in `server/src/main/java/com/example/imageserver`).
-4. Start the client in IntelliJ's terminal: `cd client && npm run dev`.
+3. Start the database: `docker compose up -d` (see [MySQL in Docker](#mysql-in-docker-instead-of-a-local-installation)).
+4. Set your admin password once per computer: copy `server/config/application.yml.example` to `server/config/application.yml` and fill it in. That file is in `.gitignore`, so the password never ends up in Git.
+5. Run **Image Server (Docker)** from the run configurations at the top. It is shared via [`.run/`](.run/), with the `docker` profile and the working directory `server/` already filled in.
+6. Start the client in IntelliJ's terminal: `cd client && npm run dev`.
+
+Using a MySQL installed on your Mac instead? Run `ImageServerApplication` directly (without the `docker` profile).
+
+**The admin password** can be set in three ways; the first one that applies wins:
+
+| Where | When to use |
+|-------|-------------|
+| Environment variable `APP_ADMIN_PASSWORD` (e.g. in your own run configuration) | overrides everything |
+| `server/config/application.yml` (local, not in Git) | the normal way, see step 4 |
+| Not set | a fresh database gets a generated password, shown once in the log; an existing database keeps its password |
+
+A set password is applied on **every** start. After loading a dump that already contains your password, you can leave it out.
 
 **Where do the files go?** Uploaded images and thumbnails are stored in `storage/images`, relative to the folder the server is started from. Usually that is `server/storage/images` (listed in `.gitignore`); the metadata is in MySQL.
 

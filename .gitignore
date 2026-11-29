@@ -3,6 +3,8 @@ server/target/
 !server/.mvn/wrapper/maven-wrapper.jar
 # Runtime data: geüploade afbeeldingen
 server/storage/
+# Local settings for this computer (admin password); see server/config/application.yml.example
+server/config/application.yml
 
 # --- Client (Vue) ---
 client/node_modules/

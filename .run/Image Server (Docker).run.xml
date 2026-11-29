@@ -1,0 +1,16 @@
+<component name="ProjectRunConfigurationManager">
+  <!-- Shared IntelliJ run configuration: the server against the MySQL container from
+       docker-compose.yml (run "docker compose up -d" first). The admin password is not stored
+       here: put it in server/config/application.yml (not in Git), see application.yml.example. -->
+  <configuration default="false" name="Image Server (Docker)" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <envs>
+      <env name="SPRING_PROFILES_ACTIVE" value="docker" />
+    </envs>
+    <module name="image-server" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.example.imageserver.ImageServerApplication" />
+    <option name="WORKING_DIRECTORY" value="$MODULE_WORKING_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

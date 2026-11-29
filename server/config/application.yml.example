@@ -1,0 +1,4 @@
+app:
+  security:
+    admin:
+      password: ${APP_ADMIN_PASSWORD:neus}
