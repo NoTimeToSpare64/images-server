@@ -1,4 +1,15 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 2GB
+      max-request-size: 2GB
+server:
+  tomcat:
+    max-swallow-size: -1   # bij een te grote upload een nette melding in plaats van een afgebroken verbinding
 app:
+  bulk:
+    max-entries: 5000
+    max-total-uncompressed: 10GB
   security:
     admin:
       password: ${APP_ADMIN_PASSWORD:neus}
