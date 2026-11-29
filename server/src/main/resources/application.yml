@@ -1,0 +1,124 @@
+spring:
+  application:
+    name: image-server
+  datasource:
+    # Local MySQL. The database is created automatically if it does not exist yet.
+    # Can be overridden with the DB_URL, DB_USERNAME and DB_PASSWORD environment variables.
+    url: ${DB_URL:jdbc:mysql://localhost:3306/image_server_development?createDatabaseIfNotExist=true&serverTimezone=UTC&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      # The schema is managed by Flyway (src/main/resources/db/migration).
+      # Hibernate only validates that the entities match the tables.
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        # Loads the tags/characters of a whole page in one query instead of one per image
+        default_batch_fetch_size: 100
+  flyway:
+    # Existing databases (from before Flyway) are marked as version 1;
+    # after that only the newer migrations are run.
+    baseline-on-migrate: true
+    baseline-version: 1
+  servlet:
+    multipart:
+      # Large enough for zip files (bulk upload). Single images are
+      # limited by app.images.max-file-size.
+      max-file-size: 500MB
+      max-request-size: 501MB
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        # The gallery offers up to 500 images per page (thumbnails are loaded lazily)
+        max-page-size: 500
+  web:
+    # Always respond in English, regardless of the client's Accept-Language header
+    # (this also applies to Bean Validation messages, see ValidationConfig).
+    locale: en
+    locale-resolver: fixed
+
+server:
+  port: 8080
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        # The session cookie (JSESSIONID) holds the login; JavaScript cannot read it.
+        http-only: true
+        same-site: lax
+        # Set APP_SESSION_COOKIE_SECURE=true when the app is served over HTTPS.
+        secure: ${APP_SESSION_COOKIE_SECURE:false}
+
+app:
+  security:
+    admin:
+      # Administrator ensured on startup. With a password set, the admin is created or its
+      # password reset to this value. Without one, a password is generated (and logged once)
+      # only when there are no users yet.
+      username: ${APP_ADMIN_USERNAME:admin}
+      password: ${APP_ADMIN_PASSWORD:}
+  storage:
+    location: ./storage/images
+  images:
+    thumbnail-size: 400   # longest side in pixels
+    medium-size: 1200
+    max-pixels: 60000000  # reject images larger than 60 megapixels (protection against "decompression bombs")
+    max-file-size: 10MB   # per image, also for images inside a zip
+    formats:
+      # Optional modern formats, detected on startup (see the log line "Image formats - ...").
+      # A missing tool only means that format is not produced/accepted; set to false to turn one off.
+      webp: true            # WebP thumbnail/medium: cwebp on the PATH, else the bundled cwebp
+      avif: true            # AVIF thumbnail/medium: avifenc (libavif) on the PATH, else sips on macOS
+      heic: true            # accept HEIC uploads: heif-dec/heif-convert (libheif), else sips on macOS
+      webp-quality: 80
+      avif-quality: 60
+      heic-jpeg-quality: 92 # a HEIC upload is stored as a full-size JPEG of this quality
+      tool-timeout: 60s
+  bulk:
+    max-entries: 1000              # maximum number of files per zip
+    max-total-uncompressed: 2GB    # maximum total size after extraction (protection against "zip bombs")
+    parallel-jobs: 2               # number of zips processed at the same time; the rest waits in the queue
+    queue-capacity: 10             # maximum number of zips in the queue (503 after that)
+    keep-finished-jobs: 1h         # how long the result of an upload remains available
+  cors:
+    # Comma-separated list. 5173 = Vite dev server (Vue 3). Credentials (cookies) are allowed
+    # for these origins; normally the client goes through the Vite proxy (same origin) anyway.
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Nothing else (env, beans, heapdump, ...) is exposed over HTTP
+        include: health, info, metrics, prometheus
+  endpoint:
+    health:
+      # Anonymous visitors only get {"status":"UP"}; administrators also see the components
+      # (db, diskSpace, imageStorage) and their details
+      show-details: when-authorized
+      roles: ADMIN
+      # No liveness/readiness groups: the public response is exactly {"status":"UP"}
+      probes:
+        enabled: false
+  info:
+    java:
+      enabled: true
+    env:
+      enabled: true
+
+# Shown by GET /actuator/info (together with build info from the pom and the Java version)
+info:
+  app:
+    name: ${spring.application.name}
+    description: REST service for storing and serving images
+
+springdoc:
+  # Document responses as application/json (instead of */*), nicer for generated TypeScript types
+  default-produces-media-type: application/json
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs

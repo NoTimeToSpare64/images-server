@@ -1,0 +1,1512 @@
+{
+  "info": {
+    "name": "Image Server",
+    "description": "REST API for images, characters, tags and the home page.\n\nManually: Characters → Create, then Images → Upload (choose a file under Body → form-data). The ids are saved automatically in {{characterId}} and {{imageId}}.\n\nRun collection: first choose a file in Upload and Replace file (two different images). The Cleanup folder deletes what the run created at the end.\n\nAuthentication: reading is public; uploading, changing and deleting require an administrator. The collection uses Basic auth with {{adminUsername}} / {{adminPassword}} — fill in adminPassword under the collection's Variables first. With Basic auth no CSRF token is needed.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "characterId",
+      "value": "",
+      "description": "UUID; filled automatically by the Create/Upload requests"
+    },
+    {
+      "key": "imageId",
+      "value": "",
+      "description": "UUID; filled automatically by the Create/Upload requests"
+    },
+    {
+      "key": "bulkJobId",
+      "value": "",
+      "description": "Filled by 'Bulk upload (zip)'"
+    },
+    {
+      "key": "adminUsername",
+      "value": "admin",
+      "description": "Administrator account (APP_ADMIN_USERNAME on the server)"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "secret",
+      "description": "Fill in the admin password (APP_ADMIN_PASSWORD, or the generated one from the server log). Required for uploading, changing and deleting."
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Who am I",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Logged in as administrator', () => pm.expect(pm.response.json().admin, 'Check adminPassword in the collection variables').to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Shows who you are with the current credentials. `admin: true` means the Basic auth credentials in the collection variables are correct."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Characters",
+      "item": [
+        {
+          "name": "List / Search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters?page=0&size=20&sort=name,asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page number, starts at 0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Items per page (max 100)",
+                  "disabled": false
+                },
+                {
+                  "key": "sort",
+                  "value": "name,asc",
+                  "description": "name,asc (default) | name,desc | createdAt,desc",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "bat",
+                  "description": "Name or alias contains (case-insensitive)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Paged list of characters. Optional search matches the name or any alias (case-insensitive, contains). Each character has imageCount, aliases and an optional profileImage."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters"
+              ]
+            },
+            "description": "Creates a character and saves the id in the collection variable {{characterId}}. The name contains {{$timestamp}} so it is always unique (an existing name, case-insensitive, returns 409).\n\naliases: trimmed; blanks, duplicates (case-insensitive) and an alias equal to the name are dropped; max 20, each max 100 characters.\nprofileImageId: the id of an existing image, or null (the client then shows initials).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example {{$timestamp}}\",\n  \"description\": \"The hero of the story\",\n  \"aliases\": [\n    \"The Hero\",\n    \"Champ\"\n  ],\n  \"profileImageId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('characterId', pm.response.json().id);",
+                  "console.log('characterId =', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{characterId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{characterId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Images of character",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{characterId}}/images?page=0&size=20&sort=name,asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{characterId}}",
+                "images"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page number, starts at 0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Items per page (max 100)",
+                  "disabled": false
+                },
+                {
+                  "key": "sort",
+                  "value": "name,asc",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Name contains",
+                  "disabled": true
+                },
+                {
+                  "key": "tags",
+                  "value": "sea",
+                  "description": "All given tags",
+                  "disabled": true
+                },
+                {
+                  "key": "favorite",
+                  "value": "true",
+                  "description": "Favorites only",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Images showing this character. Same search and sort options as GET /api/images."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{characterId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{characterId}}"
+              ]
+            },
+            "description": "Replaces everything: omitted aliases = none, omitted profileImageId = no profile image. Set profileImageId to \"{{imageId}}\" to use an uploaded image as the profile picture.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example (updated) {{$timestamp}}\",\n  \"description\": \"Updated description\",\n  \"aliases\": [\n    \"The Hero\"\n  ],\n  \"profileImageId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Images",
+      "item": [
+        {
+          "name": "List (search / filter / sort)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images?page=0&size=20&sort=createdAt,desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page number, starts at 0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Items per page (max 100)",
+                  "disabled": false
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "description": "name,asc | name,desc | createdAt,desc | takenAt,desc | artist,asc | updatedAt,desc",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Name contains (case-insensitive)",
+                  "disabled": true
+                },
+                {
+                  "key": "artist",
+                  "value": "",
+                  "description": "Artist contains",
+                  "disabled": true
+                },
+                {
+                  "key": "characterId",
+                  "value": "{{characterId}}",
+                  "description": "Images showing ANY of the given characters (repeatable)",
+                  "disabled": true
+                },
+                {
+                  "key": "noCharacter",
+                  "value": "true",
+                  "description": "Only images without a character",
+                  "disabled": true
+                },
+                {
+                  "key": "createdFrom",
+                  "value": "2026-01-01",
+                  "description": "Created on or after (yyyy-MM-dd)",
+                  "disabled": true
+                },
+                {
+                  "key": "createdTo",
+                  "value": "2026-12-31",
+                  "description": "Created on or before (yyyy-MM-dd)",
+                  "disabled": true
+                },
+                {
+                  "key": "tags",
+                  "value": "sea,evening",
+                  "description": "All given tags must be present",
+                  "disabled": true
+                },
+                {
+                  "key": "favorite",
+                  "value": "true",
+                  "description": "Favorites only",
+                  "disabled": true
+                },
+                {
+                  "key": "camera",
+                  "value": "canon",
+                  "description": "Searches camera make and model (EXIF)",
+                  "disabled": true
+                },
+                {
+                  "key": "takenFrom",
+                  "value": "2024-01-01",
+                  "description": "Taken on or after (EXIF, yyyy-MM-dd)",
+                  "disabled": true
+                },
+                {
+                  "key": "takenTo",
+                  "value": "2024-12-31",
+                  "description": "Taken on or before (EXIF, yyyy-MM-dd)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Enable the filters you want in the Params tab.\n\nSorting: name,asc (A-Z) | name,desc (Z-A) | createdAt,desc (newest first) | createdAt,asc | artist,asc | updatedAt,desc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images"
+              ],
+              "query": [
+                {
+                  "key": "allowDuplicate",
+                  "value": "true",
+                  "description": "Save anyway if an identical file already exists (otherwise 409)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Choose an image for 'file' under Body → form-data (JPEG, PNG, GIF or WebP, max 10 MB).\nThe id is saved in {{imageId}}. Disable characterIds for an image without characters.\n\nThumbnails, dimensions, color/blurhash and EXIF (date taken, camera) are determined automatically. GPS location is removed from the file. An identical file returns 409 with existingImageId.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "description": "The image file"
+                },
+                {
+                  "key": "name",
+                  "value": "Sunset",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Sunset over the North Sea",
+                  "type": "text"
+                },
+                {
+                  "key": "artist",
+                  "value": "John Smith",
+                  "type": "text"
+                },
+                {
+                  "key": "characterIds",
+                  "value": "{{characterId}}",
+                  "type": "text",
+                  "description": "Repeat the field or comma-separate for several characters (max 50)"
+                },
+                {
+                  "key": "tags",
+                  "value": "sea, evening",
+                  "type": "text",
+                  "description": "Comma-separated, or multiple 'tags' fields"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('imageId', pm.response.json().id);",
+                  "console.log('imageId =', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bulk upload (zip)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 202', () => pm.expect(pm.response.code).to.be.oneOf([202]));",
+                  "if (pm.response.code === 202) pm.collectionVariables.set('bulkJobId', pm.response.json().id);",
+                  "console.log('Track progress with \"Bulk upload progress\"');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Choose a zip file with images for 'file' under Body → form-data (JPEG, PNG, GIF, WebP; max 10 MB per image; folders are allowed).\n\nThe zip is validated immediately; the server then processes it in the background. Response: 202 with a job. The job id is saved in {{bulkJobId}}; track progress with 'Bulk upload progress'.\n\ncharacterIds, artist, description and tags apply to all images; the name comes from the file name.",
+            "url": {
+              "raw": "{{baseUrl}}/api/images/bulk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "bulk"
+              ],
+              "query": [
+                {
+                  "key": "allowDuplicate",
+                  "value": "true",
+                  "description": "Also save identical images",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "description": "Zip file"
+                },
+                {
+                  "key": "characterIds",
+                  "value": "{{characterId}}",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Repeat the field or comma-separate for several characters (max 50)"
+                },
+                {
+                  "key": "artist",
+                  "value": "John Smith",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "tags",
+                  "value": "holiday, 2024",
+                  "type": "text",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bulk upload progress",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "if (pm.response.code === 200) { const j = pm.response.json(); console.log(`${j.status}: ${j.processed}/${j.total} processed, ${j.created} added`); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Status (QUEUED, RUNNING, COMPLETED, CANCELLED, FAILED), counts, the file currently being processed and every file that was not added. Remains available for an hour after completion.",
+            "url": {
+              "raw": "{{baseUrl}}/api/images/bulk/{{bulkJobId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "bulk",
+                "{{bulkJobId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancel bulk upload",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "if (pm.response.code === 200) { const j = pm.response.json(); console.log(`${j.status}: ${j.processed}/${j.total} processed, ${j.created} added`); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Stops after the file currently being processed; anything already added is kept.",
+            "url": {
+              "raw": "{{baseUrl}}/api/images/bulk/{{bulkJobId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "bulk",
+                "{{bulkJobId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get (metadata)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "View file",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}/file?size=thumbnail",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}",
+                "file"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "thumbnail",
+                  "description": "original (default) | medium (max 1200px) | thumbnail (max 400px)",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Returns the image file; Postman displays the image. Use 'size' to choose the original, medium or thumbnail."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "View file (format negotiation)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "image/avif,image/webp,*/*;q=0.8"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}/file?size=medium",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}",
+                "file"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "medium",
+                  "description": "medium | thumbnail; the original is always served as uploaded",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Like a browser <img>: the server picks AVIF if accepted and available, else WebP, else the JPEG/PNG. The response has 'Vary: Accept'. Change the Accept header to compare (e.g. 'image/webp' or '*/*')."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Varies by Accept', () => pm.expect(pm.response.headers.get('Vary') || '').to.include('Accept'));",
+                  "pm.test('Image content type', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^image\\/(avif|webp|jpeg|png)/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "View file (explicit format)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}/file?size=thumbnail&format=webp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}",
+                "file"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "thumbnail",
+                  "description": "medium | thumbnail",
+                  "disabled": false
+                },
+                {
+                  "key": "format",
+                  "value": "webp",
+                  "description": "avif | webp | original; overrides the Accept header. A version that does not exist falls back to the JPEG/PNG (no 404); any other value gives 400",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Requests a specific format regardless of the Accept header."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download original",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}/file?download=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}",
+                "file"
+              ],
+              "query": [
+                {
+                  "key": "download",
+                  "value": "true",
+                  "description": "Content-Disposition: attachment with the original file name",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Same file as 'View file' (size=original), but with 'Content-Disposition: attachment; filename=\"<originalFilename>\"' so a browser saves it. Use 'Send and Download' in Postman to save it."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Attachment', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/^attachment;/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update metadata",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}"
+              ]
+            },
+            "description": "Replaces all metadata, including the tags and characterIds (omitted = none).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sunset at Scheveningen\",\n  \"description\": \"Updated\",\n  \"artist\": \"John Smith\",\n  \"characterIds\": [\n    \"{{characterId}}\"\n  ],\n  \"tags\": [\n    \"sea\",\n    \"summer\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replace file",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}",
+                "file"
+              ],
+              "query": [
+                {
+                  "key": "allowDuplicate",
+                  "value": "true",
+                  "description": "Save anyway if an identical file already exists",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Choose a new image for 'file' under Body → form-data.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Random image",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/random",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "random"
+              ],
+              "query": [
+                {
+                  "key": "characterId",
+                  "value": "{{characterId}}",
+                  "description": "Images showing ANY of the given characters (repeatable)",
+                  "disabled": true
+                },
+                {
+                  "key": "tags",
+                  "value": "sea",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "favorite",
+                  "value": "true",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Supports the same filters as the list. 404 if nothing matches the filters."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Image of the day",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/random?daily=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "random"
+              ],
+              "query": [
+                {
+                  "key": "daily",
+                  "value": "true",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Same image all day."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add favorite",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}/favorite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}",
+                "favorite"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove favorite",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}/favorite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}",
+                "favorite"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tags",
+      "item": [
+        {
+          "name": "List with counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tags?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tags"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Name contains",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Maximum number (1-200)",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Most used first; useful for autocomplete and a tag cloud. Tags are created via images and disappear when no longer used."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Monitoring",
+      "description": "Spring Boot Actuator. Health and info are public; metrics and prometheus require an administrator (the collection's Basic auth). Other actuator endpoints are not exposed.",
+      "item": [
+        {
+          "name": "Health (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Without credentials: only {\"status\":\"UP\"}.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Only the status', () => pm.expect(pm.response.json()).to.eql({ status: 'UP' }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health (admin details)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "As administrator: components db, diskSpace and imageStorage (storage folder writable, number of files, free space) with details."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Has imageStorage details', () => pm.expect(pm.response.json().components.imageStorage.details).to.have.property('files'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "info"
+              ]
+            },
+            "description": "App name, version (from the pom), Java version and the available image formats (webp/avif/heic).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Has build version', () => pm.expect(pm.response.json().build).to.have.property('version'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Metrics (names)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics"
+              ]
+            },
+            "description": "Administrator only (401 anonymous, 403 non-admin)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Metric: images.count",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics/images.count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics",
+                "images.count"
+              ]
+            },
+            "description": "Total number of images. Other custom metrics: images.uploaded (tag source=single|bulk, e.g. ?tag=source:bulk), images.deleted, images.processing (timer)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Metric: images.uploaded (bulk)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics/images.uploaded?tag=source:bulk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics",
+                "images.uploaded"
+              ],
+              "query": [
+                {
+                  "key": "tag",
+                  "value": "source:bulk",
+                  "description": "source:single | source:bulk",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Images created via bulk upload since the server started."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Prometheus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/prometheus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "prometheus"
+              ]
+            },
+            "description": "All metrics in Prometheus text format (administrator only)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Home",
+      "item": [
+        {
+          "name": "Get home",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/home",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "home"
+              ]
+            },
+            "description": "The images chosen for the home page: { \"slots\": { \"intro\": ImageResponse | null, \"featured\": ImageResponse | null } }. Public."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set slot",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/home/slots/intro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "home",
+                "slots",
+                "intro"
+              ]
+            },
+            "description": "Chooses the image of a slot: intro (next to the welcome text) or featured (the large image). imageId null clears the slot. Returns the same body as Get home. Unknown slot: 404; unknown image: 400. Admin only.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imageId\": \"{{imageId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cleanup",
+      "description": "Deliberately placed last, so \"Run collection\" first creates and tests everything and only then deletes it.",
+      "item": [
+        {
+          "name": "Delete image",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/{{imageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "{{imageId}}"
+              ]
+            },
+            "description": "Deletes metadata and file."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete character",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/characters/{{characterId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "characters",
+                "{{characterId}}"
+              ]
+            },
+            "description": "Images showing the character are kept; only the links are removed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{adminUsername}}",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{adminPassword}}",
+        "type": "string"
+      }
+    ]
+  }
+}

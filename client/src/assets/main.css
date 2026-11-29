@@ -1,0 +1,24 @@
+:root {
+  --app-font: 'Cagliostro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --brand-font: 'Dancing Script', cursive;
+  /* App bar, page content and footer share one maximum width (wide screens keep some margin) */
+  --content-width: 144rem;
+  --content-padding: clamp(1rem, 4vw, 2rem);
+}
+
+html,
+body,
+.v-application,
+.v-application [class*='text-'],
+.v-overlay-container {
+  font-family: var(--app-font) !important;
+  font-weight: bold;
+  letter-spacing: 0.01em;
+}
+
+body {
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

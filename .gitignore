@@ -1,0 +1,23 @@
+# --- Server (Spring Boot) ---
+server/target/
+!server/.mvn/wrapper/maven-wrapper.jar
+# Runtime data: geüploade afbeeldingen
+server/storage/
+
+# --- Client (Vue) ---
+client/node_modules/
+client/dist/
+client/.vite/
+client/coverage/
+client/*.local
+
+# --- Oud: H2-database van vóór MySQL ---
+data/
+
+# --- Editors / OS ---
+.idea/
+*.iml
+out/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
