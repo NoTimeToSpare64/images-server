@@ -21,3 +21,6 @@ out/
 .vscode/*
 !.vscode/extensions.json
 .DS_Store
+
+# --- Database dumps (may contain your data) ---
+/*.sql

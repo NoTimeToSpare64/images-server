@@ -21,7 +21,7 @@ Every upload automatically gets:
 
 ## Quick start
 
-**Requirements:** Java 25, MySQL 8 (local, see [Database](#database-mysql)), Node.js 22.18+ or 24.12+, and Docker Desktop (only for the tests).
+**Requirements:** Java 25, MySQL 8 (installed locally, or in Docker: see [Database](#database-mysql)), Node.js 22.18+ or 24.12+, and Docker Desktop (for the tests and the optional MySQL container).
 
 > The server and the client each live in their own folder. Run Maven commands (`./mvnw ...`) in `server/` and npm commands in `client/`. So `./mvnw` does not work from the root folder.
 
@@ -127,6 +127,35 @@ GRANT ALL PRIVILEGES ON image_server_development.* TO 'root'@'%';
 ```
 
 You can pass other settings with the environment variables `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`. In IntelliJ, do this via *Run → Edit Configurations → Environment variables*.
+
+### MySQL in Docker (instead of a local installation)
+
+[`docker-compose.yml`](docker-compose.yml) in the root folder starts MySQL 8.0 in a container. Nothing needs to be installed or granted; the data is kept in the Docker volume `mysql-data`.
+
+```bash
+docker compose up -d     # start (from the root folder)
+docker compose down      # stop; the data is kept
+docker compose down -v   # stop and DELETE all data
+```
+
+Then start the server with the **`docker` profile**: set `SPRING_PROFILES_ACTIVE=docker` (in IntelliJ under *Environment variables*, or `./mvnw spring-boot:run -Dspring-boot.run.profiles=docker`). The profile ([`application-docker.yml`](server/src/main/resources/application-docker.yml)) connects to:
+
+| Setting  | Value |
+|----------|-------|
+| Address  | `localhost:3307` (only reachable from this machine; 3307 so it doesn't clash with a local MySQL on 3306) |
+| Database | `image_server_development` |
+| User     | `image_server` / password `image_server` (development only) |
+
+Flyway creates the tables on the first start. Another port: `MYSQL_PORT=3308 docker compose up -d`, and set `DB_URL` for the server accordingly.
+
+**Moving your existing data** from the local MySQL to the container (the images themselves stay in `server/storage`, both setups use the same folder):
+
+```bash
+mysqldump -uroot --single-transaction --set-gtid-purged=OFF image_server_development > dump.sql
+docker compose exec -T mysql mysql -uimage_server -pimage_server image_server_development < dump.sql
+```
+
+Do this before the first start with the `docker` profile (an empty container database), or run `docker compose down -v && docker compose up -d` first to start from an empty one.
 
 ### Migrations (Flyway)
 
@@ -533,6 +562,6 @@ server/src/main/resources/db/migration/   Flyway SQL migrations
 
 ## Future extensions
 
-- **Authentication**: the API is currently open. Add Spring Security before making it public; favorites then become per user.
-- **Docker Compose** to start the app and MySQL together.
+- **Per-user favorites**: there is now one administrator; with more users, favorites could become per user.
+- **The app itself in Docker** too, so `docker compose up` starts the server and the client as well as MySQL.
 - **Albums**, a **trash bin** (soft delete), or **AI suggestions** for description and tags.
