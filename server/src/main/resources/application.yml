@@ -24,10 +24,11 @@ spring:
     baseline-version: 1
   servlet:
     multipart:
-      # Large enough for zip files (bulk upload). Single images are
-      # limited by app.images.max-file-size.
-      max-file-size: 500MB
-      max-request-size: 501MB
+      # Largest zip file for a bulk upload. Single images are limited by app.images.max-file-size.
+      # The upload dialog reads this limit (GET /api/images/bulk/limits) and refuses a larger zip
+      # before sending it: a browser that is cut off mid-upload only says "server unreachable".
+      max-file-size: 10GB
+      max-request-size: 10GB
   data:
     web:
       pageable:
@@ -78,8 +79,8 @@ app:
       heic-jpeg-quality: 92 # a HEIC upload is stored as a full-size JPEG of this quality
       tool-timeout: 60s
   bulk:
-    max-entries: 1000              # maximum number of files per zip
-    max-total-uncompressed: 2GB    # maximum total size after extraction (protection against "zip bombs")
+    max-entries: 5000              # maximum number of files per zip
+    max-total-uncompressed: 20GB   # maximum total size after extraction (protection against "zip bombs")
     parallel-jobs: 2               # number of zips processed at the same time; the rest waits in the queue
     queue-capacity: 10             # maximum number of zips in the queue (503 after that)
     keep-finished-jobs: 1h         # how long the result of an upload remains available
@@ -89,6 +90,10 @@ app:
     retention: 90d             # older visits are deleted every night
     max-events-per-minute: 120 # per IP address; more are dropped
     # time-zone: Europe/Amsterdam  # the dashboard's days; default: the server's time zone
+  comments:
+    # Anyone may comment on images with a name; these limit how fast one IP address can do so.
+    max-per-minute: 3
+    max-per-hour: 20
   cors:
     # Comma-separated list. 5173 = Vite dev server (Vue 3). Credentials (cookies) are allowed
     # for these origins; normally the client goes through the Vite proxy (same origin) anyway.

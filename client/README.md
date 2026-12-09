@@ -24,6 +24,25 @@ npm run dev        # http://localhost:5173
 The server must be running on http://localhost:8080. Vite forwards all `/api` requests there, so CORS is not needed. The footer's server status (`/actuator/health`) and **API docs** link (`/swagger-ui.html`, `/swagger-ui/…`, `/v3/api-docs`) are forwarded to the same server.
 If the server runs on a different port: `API_TARGET=http://localhost:9090 npm run dev`.
 
+### On your phone (local network, development only)
+
+```bash
+LAN_PASSWORD='choose-a-password' npm run dev
+```
+
+(PowerShell: `$env:LAN_PASSWORD='choose-a-password'; npm run dev`.) Vite then also listens on the
+local network and prints the address (`➜ Network: http://192.168.x.x:5173/`); open it on a phone on
+the same Wi-Fi. Every device except this computer first gets the browser's password prompt (any
+username, this password); the phone's browser can remember it. The Spring Boot server stays on
+`localhost`: the phone only talks to Vite, which forwards `/api`.
+
+- Without `LAN_PASSWORD` the dev server is only reachable from this computer. Don't use
+  `npm run dev -- --host` instead: that opens it to the network without a password.
+- This only exists in the dev server (`vite`), not in a build.
+- It is plain `http`, so the password and everything else is not encrypted on the Wi-Fi: fine at
+  home, not on a public network.
+- macOS may ask whether `node` may accept incoming connections: allow it.
+
 ## Scripts
 
 | Script | What |
@@ -58,8 +77,8 @@ src/
 │   └── UploadDialog, LoginDialog, ImageEditDialog, ImageDeleteDialog,
 │       CharacterDialog, CharacterDeleteDialog   (loaded on first use)
 ├── utils/characters.ts  Initials and a stable colour per name
-├── views/               Pages: HomeView, GalleryView, CharactersView, DashboardView (admins only;
-│                        each lazy-loaded by the router)
+├── views/               Pages: HomeView, GalleryView, ImageView (one image), CharactersView,
+│                        DashboardView (admins only; each lazy-loaded by the router)
 ├── stores/              Pinia: auth, notifications (snackbar), display preferences (incl. theme
 │                        and slideshow interval), running bulk upload
 ├── plugins/vuetify.ts   Themes (dark/light), icons, locale, defaults
@@ -119,6 +138,8 @@ Images are linked to the **characters** they show; an image can show several. A 
 - **Characters page** (`/characters`, [CharactersView.vue](src/views/CharactersView.vue); the old `/category` redirects there): a grid of cards with the profile image (or coloured initials), name, aliases, description and number of images. The search field matches names and aliases and, like the page number, is stored in the URL. Clicking a card opens the gallery filtered on that character (`/gallery?characters=<id>`).
 - **In the viewer**, the details panel shows the image's characters; clicking one closes the viewer and shows all images of that character.
 - **Administrators** create characters with **New character** and edit or delete them with the buttons on each card ([CharacterDialog.vue](src/components/CharacterDialog.vue)). Aliases are entered as chips. **Choose image** for the profile image opens the image picker limited to the character's own images (a switch shows all images). Server validation errors appear under the fields; a duplicate name shows the server's message under the name. Deleting a character keeps its images; only the link is removed.
+
+**Comments** ([ImageComments.vue](src/components/ImageComments.vue)): in the viewer's details panel (**I**). Anyone can comment with a name, which is remembered in the browser; **Ctrl/Cmd + Enter** sends. Administrators see a delete button on every comment and may leave the name empty. Keys typed in the comment fields are not viewer shortcuts (**Esc** leaves the field).
 
 **Dashboard** (`/dashboard`, [DashboardView.vue](src/views/DashboardView.vue), administrators only: the route guard sends others to the home page, and the menu link only appears for administrators): visitors, page views and images viewed for the last 7, 30 or 90 days, a bar chart per day (hover a bar for its numbers, or open **Show as table**), the most viewed images and pages, where visitors came from, and their devices, browsers and operating systems. The data comes from [visits.ts](src/api/visits.ts): the router reports one page view per page (not for every filter change in the query string), and the viewer reports every image it shows. Administrators are never counted; see the server README for the privacy details.
 
@@ -181,6 +202,18 @@ The viewer first shows the medium-sized version (max 1200px) and automatically l
 **Download** uses `GET /api/images/{id}/file?download=true`: the server sends the original as an attachment with its original file name, so the browser saves it instead of opening it.
 
 **Slideshow:** shows the next image every 3, 5 or 10 seconds; after the last image of the current list it starts again at the first. A thin bar at the top shows the progress of the current slide (hidden with *reduce motion*). The next image is preloaded and decoded before it is shown, so slides do not flash. The slideshow pauses when you browse yourself, zoom, pan or rotate, open the edit or delete dialog, or switch to another tab, and stops when you close the viewer. Fit and fill (`F`/`V`) keep it running, so you can watch a slideshow filling the screen.
+
+## Image page
+
+Besides the viewer, an image can open on a page of its own: **Open images in** in the gallery bar (**Viewer (full screen)** is the default, **Page** the alternative; remembered in the browser). The page ([ImageView.vue](src/views/ImageView.vue), `/images/:id`) shows, below each other:
+
+- the image, as large as fits on the screen (click it, or the full-screen button, for the viewer with zoom and rotate);
+- the options: back to the **Gallery**, full screen, download, open original, and for administrators favorite, edit and delete (after deleting you go to the next image);
+- the two **older** and two **newer** images (by upload date, from `GET /api/images/{id}/neighbors`); **←** and **→** go to the closest one;
+- the details (name, description, characters and tags as links to the gallery, artist, camera, size, dates);
+- the comments.
+
+The gallery's filters stay in the address (`/images/<id>?tags=sea`), so the older and newer images stay within the same search, characters or tags, and **Gallery** goes back to exactly that view. The address can be shared, and every image page counts as the page `/images` in the statistics (plus a view of the image).
 
 ## Performance
 

@@ -2,6 +2,7 @@ package com.example.imageserver.image;
 
 import com.example.imageserver.common.PageResponse;
 import com.example.imageserver.image.ImageDtos.ImageRequest;
+import com.example.imageserver.image.ImageDtos.ImageNeighbors;
 import com.example.imageserver.image.ImageDtos.ImageResponse;
 import com.example.imageserver.image.ImageDtos.ImageSearch;
 import com.example.imageserver.image.ImageService.FileContent;
@@ -60,6 +61,16 @@ public class ImageController {
     public ImageResponse random(@ParameterObject ImageSearch search,
                                 @RequestParam(defaultValue = "false") boolean daily) {
         return service.random(search, daily);
+    }
+
+    @GetMapping("/{id}/neighbors")
+    @Operation(summary = "Older and newer images",
+            description = "The images uploaded just before (older) and just after (newer) this image, closest "
+                    + "first: count per side (default 2, max 10). Supports the same filters as the list, "
+                    + "so it stays within e.g. a character or a search.")
+    public ImageNeighbors neighbors(@PathVariable UUID id, @ParameterObject ImageSearch search,
+                                    @RequestParam(defaultValue = "2") int count) {
+        return service.neighbors(id, search, count);
     }
 
     @GetMapping("/{id}")

@@ -2,6 +2,7 @@
 import { mdiFilterRemoveOutline, mdiImageMultipleOutline } from '@mdi/js'
 import { storeToRefs } from 'pinia'
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import type { Image } from '@/api/client'
 import { useImages, useToggleFavorite } from '@/api/queries'
@@ -18,8 +19,10 @@ const { data, isPending, isFetching, isError, error, refetch } = useImages(filte
 const favorite = useToggleFavorite()
 const notifications = useNotifications()
 const auth = useAuth()
-const { layout, masonryColumns, showName, showArtist, showDate, imageQuality } =
+const { layout, masonryColumns, showName, showArtist, showDate, imageQuality, imageOpenMode } =
   storeToRefs(useDisplayPrefs())
+const route = useRoute()
+const router = useRouter()
 
 const images = computed(() => data.value?.content ?? [])
 const total = computed(() => data.value?.totalElements ?? 0)
@@ -28,9 +31,20 @@ const totalPages = computed(() => data.value?.totalPages ?? 0)
 // Id of the image open in the viewer (null = closed)
 const selectedId = ref<string | null>(null)
 
+/** Opens an image in the viewer or on its own page (setting "Open images in") */
+function open(image: Image) {
+  if (imageOpenMode.value === 'page') {
+    // the filters go along, so the page's older/newer images and its way back stay within them
+    void router.push({ name: 'image', params: { id: image.id }, query: route.query })
+  } else {
+    selectedId.value = image.id
+  }
+}
+
 // The viewer is a separate chunk: it is not needed to show the gallery itself. It is mounted
 // the first time an image is opened, and fetched in the background once the browser is idle,
-// so opening the first image is still instant.
+// so opening the first image is still instant. (With "Open images in: Page" the image page is
+// prefetched instead.)
 const loadViewer = () => import('@/components/ImageViewer.vue')
 const ImageViewer = defineAsyncComponent(loadViewer)
 const viewerUsed = ref(false)
@@ -38,7 +52,10 @@ watch(selectedId, (id) => {
   if (id) viewerUsed.value = true
 })
 onMounted(() => {
-  const prefetch = () => void loadViewer().catch(() => {})
+  const prefetch = () =>
+    void (imageOpenMode.value === 'page' ? import('@/views/ImageView.vue') : loadViewer()).catch(
+      () => {},
+    )
   if ('requestIdleCallback' in window) window.requestIdleCallback(prefetch, { timeout: 3000 })
   else setTimeout(prefetch, 2000)
 })
@@ -156,7 +173,7 @@ const tileProps = (image: Image) => ({
           <ImageTile
             v-bind="tileProps(item)"
             shape="natural"
-            @open="selectedId = item.id"
+            @open="open(item)"
             @toggle-favorite="toggleFavorite(item)"
           />
         </MasonryLayout>
@@ -167,7 +184,7 @@ const tileProps = (image: Image) => ({
             :key="image.id"
             v-bind="tileProps(image)"
             shape="square"
-            @open="selectedId = image.id"
+            @open="open(image)"
             @toggle-favorite="toggleFavorite(image)"
           />
         </div>
@@ -185,7 +202,6 @@ const tileProps = (image: Image) => ({
           @update:model-value="goToPage"
         />
       </div>
-      <GalleryControls label="Search, filter and display (bottom)" scroll-on-change />
     </template>
 
     <ImageViewer

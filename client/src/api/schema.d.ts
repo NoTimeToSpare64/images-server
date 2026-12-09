@@ -174,6 +174,30 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/images/{id}/comments': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Comments on an image
+     * @description Oldest first, at most 500.
+     */
+    get: operations['list_1']
+    put?: never
+    /**
+     * Comment on an image
+     * @description Public (with the CSRF token): visitors give a name, administrators may leave it empty. Visible right away. Visitors are limited per IP address (429 when too fast).
+     */
+    post: operations['add']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/images/bulk': {
     parameters: {
       query?: never
@@ -209,7 +233,7 @@ export interface paths {
      * List characters
      * @description Paginated: page (0-based) and size (max 100). search matches (part of) the name or one of the aliases, case-insensitive. Sort: sort=name,asc (default) | sort=name,desc | sort=createdAt,desc.
      */
-    get: operations['list_1']
+    get: operations['list_2']
     put?: never
     /** Create a character */
     post: operations['create_1']
@@ -270,7 +294,27 @@ export interface paths {
      * Tags with their image count
      * @description Most used first. Useful for autocomplete (search) and a tag cloud. Tags are created automatically through images and disappear when they are no longer used.
      */
-    get: operations['list_2']
+    get: operations['list_3']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/images/{id}/neighbors': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Older and newer images
+     * @description The images uploaded just before (older) and just after (newer) this image, closest first: count per side (default 2, max 10). Supports the same filters as the list, so it stays within e.g. a character or a search.
+     */
+    get: operations['neighbors']
     put?: never
     post?: never
     delete?: never
@@ -318,6 +362,26 @@ export interface paths {
      * @description Stops after the file currently being processed. Images that were already added are kept.
      */
     delete: operations['cancel']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/images/bulk/limits': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Upload limits (administrators only)
+     * @description Largest zip, most files per zip, largest total after extraction and largest image, in bytes. The upload dialog checks a file against these before sending it.
+     */
+    get: operations['limits']
+    put?: never
+    post?: never
+    delete?: never
     options?: never
     head?: never
     patch?: never
@@ -398,6 +462,23 @@ export interface paths {
     put?: never
     post?: never
     delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/comments/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Delete a comment (administrators only) */
+    delete: operations['delete_2']
     options?: never
     head?: never
     patch?: never
@@ -499,6 +580,23 @@ export interface components {
       imageId?: string
       referrer?: string
     }
+    CommentRequest: {
+      name?: string
+      text: string
+      /** @description Leave empty (spam trap) */
+      website?: string
+    }
+    CommentResponse: {
+      /** Format: uuid */
+      id: string
+      /** Format: uuid */
+      imageId: string
+      name: string
+      text: string
+      admin: boolean
+      /** Format: date-time */
+      createdAt: string
+    }
     BulkUploadRequest: {
       artist?: string
       description?: string
@@ -570,6 +668,20 @@ export interface components {
       totalPages: number
       first: boolean
       last: boolean
+    }
+    ImageNeighbors: {
+      older: components['schemas']['ImageResponse'][]
+      newer: components['schemas']['ImageResponse'][]
+    }
+    BulkLimitsResponse: {
+      /** Format: int64 */
+      maxZipSize: number
+      /** Format: int32 */
+      maxEntries: number
+      /** Format: int64 */
+      maxTotalUncompressed: number
+      /** Format: int64 */
+      maxImageSize: number
     }
     PageResponseCharacterResponse: {
       content: components['schemas']['CharacterResponse'][]
@@ -1004,6 +1116,54 @@ export interface operations {
       }
     }
   }
+  list_1: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CommentResponse'][]
+        }
+      }
+    }
+  }
+  add: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CommentRequest']
+      }
+    }
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CommentResponse']
+        }
+      }
+    }
+  }
   start: {
     parameters: {
       query?: {
@@ -1030,7 +1190,7 @@ export interface operations {
       }
     }
   }
-  list_1: {
+  list_2: {
     parameters: {
       query?: {
         /** @description Searches the name and the aliases (case-insensitive, contains) */
@@ -1125,7 +1285,7 @@ export interface operations {
       }
     }
   }
-  list_2: {
+  list_3: {
     parameters: {
       query?: {
         search?: string
@@ -1144,6 +1304,41 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['TagResponse'][]
+        }
+      }
+    }
+  }
+  neighbors: {
+    parameters: {
+      query?: {
+        search?: string
+        artist?: string
+        characterId?: string[]
+        noCharacter?: boolean
+        tags?: string[]
+        favorite?: boolean
+        camera?: string
+        createdFrom?: string
+        createdTo?: string
+        takenFrom?: string
+        takenTo?: string
+        count?: number
+      }
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ImageNeighbors']
         }
       }
     }
@@ -1221,6 +1416,26 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['BulkJobResponse']
+        }
+      }
+    }
+  }
+  limits: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BulkLimitsResponse']
         }
       }
     }
@@ -1327,6 +1542,26 @@ export interface operations {
         content: {
           'application/json': components['schemas']['AnalyticsResponse']
         }
+      }
+    }
+  }
+  delete_2: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
     }
   }

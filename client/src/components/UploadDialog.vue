@@ -6,10 +6,11 @@ import {
   mdiImagePlusOutline,
   mdiSkipNextCircleOutline,
 } from '@mdi/js'
+import { useQuery } from '@tanstack/vue-query'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
-import { nameFromFilename } from '@/api/bulkUpload'
+import { fetchBulkLimits, nameFromFilename } from '@/api/bulkUpload'
 import type { BulkFileResult } from '@/api/client'
 import { fetchTags } from '@/api/queries'
 import { useBulkUpload } from '@/stores/bulkUpload'
@@ -52,9 +53,22 @@ const selectionError = computed(() => {
 const singleImage = computed(() =>
   mode.value === 'images' && selected.value.length === 1 ? selected.value[0] : null,
 )
+// The server's limits: a zip above its limit is refused here, before gigabytes are sent
+// (a server that stops reading halfway only shows up as "unreachable" in the browser)
+const { data: limits } = useQuery({
+  queryKey: ['bulk', 'limits'],
+  queryFn: fetchBulkLimits,
+  staleTime: Infinity,
+})
+const maxImageSize = computed(() => limits.value?.maxImageSize ?? 10 * 1024 * 1024)
 const tooLarge = computed(() =>
-  mode.value === 'images' ? selected.value.filter((f) => f.size > 10 * 1024 * 1024) : [],
+  mode.value === 'images' ? selected.value.filter((f) => f.size > maxImageSize.value) : [],
 )
+const zipTooLarge = computed(() => {
+  const zip = selected.value[0]
+  const max = limits.value?.maxZipSize
+  return mode.value === 'zip' && zip && max !== undefined && zip.size > max
+})
 
 // a single image gets its own name and description (prefilled from the file name)
 const name = ref('')
@@ -79,7 +93,13 @@ watch(tagSearch, async (query) => {
   }
 })
 
-const canStart = computed(() => mode.value !== null && !(singleImage.value && !name.value.trim()))
+const zipLimitText = computed(() =>
+  limits.value ? ` (max ${formatSize(limits.value.maxZipSize)})` : '',
+)
+
+const canStart = computed(
+  () => mode.value !== null && !zipTooLarge.value && !(singleImage.value && !name.value.trim()),
+)
 
 function start() {
   if (!canStart.value) return
@@ -165,7 +185,8 @@ const statusColor: Record<BulkFileResult['status'], string> = {
 
 function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
 }
 </script>
 
@@ -200,13 +221,21 @@ function formatSize(bytes: number) {
                 {{ selected.length }} images. Each image is named after its file name.
               </template>
             </p>
+            <p v-if="zipTooLarge" class="hint error">
+              This zip is larger than the server accepts ({{
+                formatSize(limits?.maxZipSize ?? 0)
+              }}). Split it into smaller zips, or raise
+              <code>spring.servlet.multipart.max-file-size</code>
+              on the server.
+            </p>
             <p v-if="tooLarge.length" class="hint warning">
-              Larger than 10 MB, will be skipped: {{ tooLarge.map((f) => f.name).join(', ') }}
+              Larger than {{ formatSize(maxImageSize) }}, will be skipped:
+              {{ tooLarge.map((f) => f.name).join(', ') }}
             </p>
           </template>
           <p v-else class="hint">
-            One or more images (JPEG, PNG, GIF or WebP, max 10 MB each), or one zip file with
-            images.
+            One or more images (JPEG, PNG, GIF or WebP, max {{ formatSize(maxImageSize) }} each), or
+            one zip file with images{{ zipLimitText }}.
           </p>
 
           <p class="section">{{ sectionTitle }}</p>

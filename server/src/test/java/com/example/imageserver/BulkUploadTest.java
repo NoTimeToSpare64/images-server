@@ -3,8 +3,11 @@ package com.example.imageserver;
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.util.unit.DataSize;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
@@ -29,6 +32,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BulkUploadTest extends AbstractApiTest {
 
     private static final byte[] PNG_MAGIC = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+
+    @Autowired
+    private Environment environment;
+
+    @Test
+    void limitsForTheUploadDialog() throws Exception {
+        // From the configuration in effect (a developer's server/config/application.yml may change them)
+        long maxZip = DataSize.parse(environment.getRequiredProperty("spring.servlet.multipart.max-file-size")).toBytes();
+        int maxEntries = environment.getRequiredProperty("app.bulk.max-entries", Integer.class);
+        long maxTotal = DataSize.parse(environment.getRequiredProperty("app.bulk.max-total-uncompressed")).toBytes();
+        long maxImage = DataSize.parse(environment.getRequiredProperty("app.images.max-file-size")).toBytes();
+        mvc.perform(get("/api/images/bulk/limits"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maxZipSize").value(maxZip))
+                .andExpect(jsonPath("$.maxEntries").value(maxEntries))
+                .andExpect(jsonPath("$.maxTotalUncompressed").value(maxTotal))
+                .andExpect(jsonPath("$.maxImageSize").value(maxImage));
+        anonymousMvc.perform(get("/api/images/bulk/limits")).andExpect(status().isUnauthorized());
+    }
 
     @Test
     void zipWithMixedContent() throws Exception {

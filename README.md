@@ -243,9 +243,11 @@ All ids are **UUIDs (version 7)**, for example `019a8f3e-7c2b-7d41-9a3e-5b6c7d8e
 | GET | `/api/images` | List with search, filters, sorting and pagination |
 | GET | `/api/images/random` | Random image (same filters); `daily=true` returns the image of the day |
 | GET | `/api/images/{id}` | Metadata of a single image |
+| GET | `/api/images/{id}/neighbors` | The images uploaded just before (`older`) and just after (`newer`) it, closest first: `count` per side (default 2, max 10). Same filters as the list, so it stays within e.g. a search or a character |
 | GET | `/api/images/{id}/file` | The file itself; `size=original` (default), `medium` or `thumbnail`; `download=true` to save it under its original name; `format=avif\|webp\|original` to override the format negotiation (see [Image formats](#image-formats-webp-avif-heic)) |
 | POST | `/api/images` | Upload (`multipart/form-data`: `file`, `name`, `description`, `artist`, `characterIds`, `tags`; `characterIds` and `tags` as repeated fields or comma-separated) |
 | POST | `/api/images/bulk` | **Start bulk upload**: zip file with images, processed in the background (see below) |
+| GET | `/api/images/bulk/limits` | Upload limits in bytes (largest zip, most files, largest total, largest image); the upload dialog checks a file against them before sending it |
 | GET | `/api/images/bulk/{id}` | Progress of a bulk upload |
 | DELETE | `/api/images/bulk/{id}` | Cancel bulk upload (anything already added is kept) |
 | PUT | `/api/images/{id}` | Update metadata (JSON: `name`, `description`, `artist`, `characterIds`, `tags`; replaces everything, so omitted `characterIds`/`tags` means none) |
@@ -273,7 +275,7 @@ All ids are **UUIDs (version 7)**, for example `019a8f3e-7c2b-7d41-9a3e-5b6c7d8e
 - **Processing:** each image is processed and saved separately, just like a single upload. Folders are allowed; `__MACOSX`, `.DS_Store` and other non-images are skipped.
 - **Queue:** 2 zips are processed at the same time; the rest wait in a queue of at most 10 (after that `503`).
 - **After a restart:** the progress is kept in the server's memory and is lost after a restart. Images that were already processed remain.
-- **Limits:** max 500 MB per zip, max 10 MB per image, max 1000 files and max 2 GB uncompressed in total (against "zip bombs"). See [Configuration](#configuration).
+- **Limits:** max 10 GB per zip, max 10 MB per image, max 5000 files and max 20 GB uncompressed in total (against "zip bombs"). See [Configuration](#configuration). The upload dialog refuses a zip above the limit before sending it: a server that stops reading a large upload halfway only shows up as "unreachable" in the browser. While a zip is uploaded the server needs about twice its size in free disk space (the upload plus its own copy).
 
 **Duplicates:** an upload identical to an existing image returns `409` with `existingImageId`. To save it anyway, add `?allowDuplicate=true`.
 
@@ -443,6 +445,21 @@ Privacy by design, so no cookie banner is needed:
 - Behind a reverse proxy, set `server.forward-headers-strategy: native` (or `framework`) so the
   visitor's address is used instead of the proxy's.
 
+### Comments
+
+Anyone can comment on an image with a name (no account needed); comments are visible right away.
+Administrators can delete any comment, and their own comments get an administrator badge.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/images/{id}/comments` | Comments on an image, oldest first (at most 500) |
+| POST | `/api/images/{id}/comments` | `{"name":"Sam","text":"Nice!"}` → `201`. Public (CSRF token required). The name may be empty for an administrator (the username is used). Name at most 50, text at most 2000 characters |
+| DELETE | `/api/comments/{id}` | Delete a comment, `204`. **Administrators only** |
+
+Spam protection: per IP address at most `app.comments.max-per-minute` and `max-per-hour` comments
+(`429` above that; administrators are not limited), and a hidden `website` field that only bots fill
+in (such a comment is answered with `201` but not stored). Comments are deleted with their image.
+
 ### Searching, filtering and sorting (`GET /api/images` and `/api/images/random`)
 
 | Parameter | Example | Meaning |
@@ -518,7 +535,7 @@ Status codes:
 - `403`: not an administrator, or missing CSRF token
 - `404`: not found (also an unknown home slot)
 - `409`: character name already exists, or the image already exists (with `existingImageId`)
-- `413`: file too large (a single image over 10 MB, or a zip over 500 MB)
+- `413`: file too large (a single image over 10 MB, or a zip over 10 GB)
 
 ## Ready for the Vue 3 client
 
@@ -566,8 +583,9 @@ Status codes:
 | `app.images.formats.heic-jpeg-quality` | `92` | Quality of the JPEG that replaces an uploaded HEIC |
 | `app.images.formats.tool-timeout` | `60s` | Maximum run time of one encoder/decoder call |
 | `app.images.formats.extra-tool-paths` | `/opt/homebrew/bin,/usr/local/bin` | Folders searched for the tools besides the `PATH` |
-| `app.bulk.max-entries` | `1000` | Maximum number of files per zip |
-| `app.bulk.max-total-uncompressed` | `2GB` | Maximum total size after extraction |
+| `spring.servlet.multipart.max-file-size` / `max-request-size` | `10GB` | Largest zip (and largest upload request) |
+| `app.bulk.max-entries` | `5000` | Maximum number of files per zip |
+| `app.bulk.max-total-uncompressed` | `20GB` | Maximum total size after extraction |
 | `app.bulk.parallel-jobs` | `2` | Number of zips processed at the same time |
 | `app.bulk.queue-capacity` | `10` | Maximum number of zips in the queue |
 | `app.bulk.keep-finished-jobs` | `1h` | How long the result of an upload remains available |
@@ -578,6 +596,8 @@ Status codes:
 | `app.analytics.retention` | `90d` | Visits older than this are deleted |
 | `app.analytics.max-events-per-minute` | `120` | Per IP address; more are dropped |
 | `app.analytics.time-zone` | _(server's time zone)_ | Time zone of the dashboard's days |
+| `app.comments.max-per-minute` | `3` | Comments per IP address per minute |
+| `app.comments.max-per-hour` | `20` | Comments per IP address per hour |
 | `app.cors.allowed-origins` | `http://localhost:5173,...` | Allowed origins for the browser |
 | `management.endpoints.web.exposure.include` | `health, info, metrics, prometheus` | Exposed actuator endpoints (nothing else) |
 | `management.endpoint.health.show-details` | `when-authorized` (role `ADMIN`) | Health details only for administrators |

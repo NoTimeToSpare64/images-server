@@ -16,6 +16,13 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
     { path: '/gallery', name: 'gallery', component: () => import('@/views/GalleryView.vue') },
+    // an image on its own page (the alternative to the viewer; the gallery filters stay in the query)
+    {
+      path: '/images/:id',
+      name: 'image',
+      component: () => import('@/views/ImageView.vue'),
+      props: true,
+    },
     {
       path: '/characters',
       name: 'characters',
@@ -44,7 +51,10 @@ router.beforeEach(async (to) => {
 router.afterEach((to, from, failure) => {
   if (failure) return
   const initial = from.matched.length === 0
-  if (initial || to.path !== from.path) trackPageView(to.path)
+  if (initial || to.path !== from.path) {
+    // every image page counts as the same page; the image itself is counted as an image view
+    trackPageView(to.name === 'image' ? '/images' : to.path)
+  }
 })
 
 export default router

@@ -34,6 +34,16 @@ export const IMAGE_QUALITY_OPTIONS: { title: string; value: ImageQuality }[] = [
   { title: 'Original (heavy)', value: 'original' },
 ]
 
+/**
+ * How the gallery opens an image: the full-screen viewer (zoom, slideshow) or a page of its own
+ * (/images/:id) with the image, older and newer images, details and comments below each other.
+ */
+export type ImageOpenMode = 'viewer' | 'page'
+export const IMAGE_OPEN_OPTIONS: { title: string; value: ImageOpenMode }[] = [
+  { title: 'Viewer (full screen)', value: 'viewer' },
+  { title: 'Page', value: 'page' },
+]
+
 /** The controls of the gallery bar; each one can be hidden via "Customize". */
 export const GALLERY_CONTROLS = [
   { key: 'search', title: 'Search' },
@@ -45,6 +55,7 @@ export const GALLERY_CONTROLS = [
   { key: 'layout', title: 'Layout' },
   { key: 'columns', title: 'Columns (masonry)' },
   { key: 'quality', title: 'Image quality' },
+  { key: 'openMode', title: 'Open images in' },
   { key: 'favorites', title: 'Favorites' },
   { key: 'captions', title: 'Name, artist and date' },
   { key: 'clear', title: 'Clear' },
@@ -64,6 +75,8 @@ interface Prefs {
   showDate: boolean
   /** Gallery: which version of the images the tiles load */
   imageQuality: ImageQuality
+  /** Gallery: open an image in the viewer or on its own page */
+  imageOpenMode: ImageOpenMode
   /** Gallery bar: controls that are hidden */
   hiddenControls: GalleryControl[]
   /** Viewer: image fills the screen (stays on while browsing) */
@@ -82,6 +95,7 @@ const DEFAULTS: Prefs = {
   showArtist: true,
   showDate: false,
   imageQuality: 'thumbnail',
+  imageOpenMode: 'viewer',
   hiddenControls: DEFAULT_HIDDEN_CONTROLS,
   viewerFill: false,
   slideshowInterval: 5,
@@ -100,6 +114,7 @@ export const useDisplayPrefs = defineStore('displayPrefs', () => {
   const showArtist = ref(saved.showArtist)
   const showDate = ref(saved.showDate)
   const imageQuality = ref<ImageQuality>(saved.imageQuality)
+  const imageOpenMode = ref<ImageOpenMode>(saved.imageOpenMode)
   const hiddenControls = ref<GalleryControl[]>(saved.hiddenControls)
   const viewerFill = ref(saved.viewerFill)
   const slideshowInterval = ref<SlideshowInterval>(saved.slideshowInterval)
@@ -112,6 +127,7 @@ export const useDisplayPrefs = defineStore('displayPrefs', () => {
     showArtist,
     showDate,
     imageQuality,
+    imageOpenMode,
     hiddenControls,
     viewerFill,
     slideshowInterval,
@@ -126,6 +142,7 @@ export const useDisplayPrefs = defineStore('displayPrefs', () => {
         showArtist: showArtist.value,
         showDate: showDate.value,
         imageQuality: imageQuality.value,
+        imageOpenMode: imageOpenMode.value,
         hiddenControls: hiddenControls.value,
         viewerFill: viewerFill.value,
         slideshowInterval: slideshowInterval.value,
@@ -144,6 +161,7 @@ export const useDisplayPrefs = defineStore('displayPrefs', () => {
     showArtist,
     showDate,
     imageQuality,
+    imageOpenMode,
     hiddenControls,
     viewerFill,
     slideshowInterval,
@@ -165,6 +183,7 @@ function load(): Prefs {
       imageQuality:
         IMAGE_QUALITY_OPTIONS.find((o) => o.value === raw.imageQuality)?.value ??
         DEFAULTS.imageQuality,
+      imageOpenMode: raw.imageOpenMode === 'page' ? 'page' : DEFAULTS.imageOpenMode,
       hiddenControls: Array.isArray(raw.hiddenControls)
         ? GALLERY_CONTROLS.map((c) => c.key).filter((key) => raw.hiddenControls?.includes(key))
         : [...DEFAULTS.hiddenControls],

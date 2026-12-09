@@ -109,4 +109,20 @@ public final class BulkUploadDtos {
             Instant finishedAt
     ) {
     }
+
+    /**
+     * Upload limits, so the client can refuse a file before sending it (all sizes in bytes).
+     *
+     * @param maxZipSize           largest zip file (spring.servlet.multipart.max-file-size)
+     * @param maxEntries           most files in one zip
+     * @param maxTotalUncompressed largest total size of the images after extraction
+     * @param maxImageSize         largest single image, also inside a zip
+     */
+    public record BulkLimitsResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long maxZipSize,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int maxEntries,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long maxTotalUncompressed,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long maxImageSize
+    ) {
+    }
 }

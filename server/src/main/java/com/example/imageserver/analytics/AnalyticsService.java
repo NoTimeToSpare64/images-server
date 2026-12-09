@@ -9,6 +9,7 @@ import com.example.imageserver.analytics.AnalyticsDtos.PageCount;
 import com.example.imageserver.analytics.AnalyticsDtos.VisitRequest;
 import com.example.imageserver.analytics.AnalyticsDtos.VisitType;
 import com.example.imageserver.common.BadRequestException;
+import com.example.imageserver.common.RateLimiter;
 import com.example.imageserver.image.Image;
 import com.example.imageserver.image.ImageRepository;
 import com.example.imageserver.image.ImageUrls;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -59,16 +61,17 @@ public class AnalyticsService {
     private final ImageRepository images;
     private final AnalyticsProperties properties;
     private final VisitorHasher hasher;
-    private final VisitRateLimiter rateLimiter;
+    /** At most app.analytics.max-events-per-minute recorded visits per IP address */
+    private final RateLimiter rateLimiter;
     private final Clock clock;
 
     public AnalyticsService(JdbcTemplate jdbc, ImageRepository images, AnalyticsProperties properties,
-                            VisitorHasher hasher, VisitRateLimiter rateLimiter) {
+                            VisitorHasher hasher) {
         this.jdbc = jdbc;
         this.images = images;
         this.properties = properties;
         this.hasher = hasher;
-        this.rateLimiter = rateLimiter;
+        this.rateLimiter = new RateLimiter(properties.maxEventsPerMinute(), Duration.ofMinutes(1));
         this.clock = Clock.systemUTC();
     }
 

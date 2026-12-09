@@ -113,6 +113,16 @@ public final class ImageDtos {
         }
     }
 
+    /**
+     * The images uploaded just before and just after an image (by upload date), among the images
+     * matching the filters. Both lists are ordered closest first.
+     */
+    public record ImageNeighbors(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ImageResponse> older,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ImageResponse> newer
+    ) {
+    }
+
     /** Compact representation of an image, e.g. a character's profile image. */
     public record ImageSummary(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,

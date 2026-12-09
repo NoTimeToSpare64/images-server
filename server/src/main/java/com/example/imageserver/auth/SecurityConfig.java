@@ -30,7 +30,8 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  * <ul>
  *     <li>Everyone (also anonymous): GET/HEAD on /api/** (except bulk upload progress and the visitor
  *     statistics), the OpenAPI docs and Swagger UI, the auth endpoints (GET /api/auth/me,
- *     POST /api/auth/login, POST /api/auth/logout) and POST /api/visits (with a CSRF token).</li>
+ *     POST /api/auth/login, POST /api/auth/logout), POST /api/visits and POST /api/images/{id}/comments
+ *     (both with a CSRF token).</li>
  *     <li>Everyone: GET /actuator/health (only {"status":"UP"}; administrators also get the details)
  *     and GET /actuator/info.</li>
  *     <li>Administrators only: every other POST/PUT/PATCH/DELETE under /api/**, GET /api/images/bulk/**,
@@ -81,6 +82,8 @@ public class SecurityConfig {
                         // Visitor statistics are for administrators; recording a visit is public
                         .requestMatchers(HttpMethod.GET, "/api/analytics", "/api/analytics/**").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.POST, "/api/visits").permitAll()
+                        // Anyone may comment on an image (deleting comments is for administrators)
+                        .requestMatchers(HttpMethod.POST, "/api/images/*/comments").permitAll()
                         // Reading is public
                         .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/**").permitAll()

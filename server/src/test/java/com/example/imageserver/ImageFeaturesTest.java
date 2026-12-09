@@ -209,6 +209,34 @@ class ImageFeaturesTest extends AbstractApiTest {
 
     // ---------- helpers ----------
 
+    @Test
+    void olderAndNewerImages() throws Exception {
+        String[] ids = new String[5];
+        for (int i = 0; i < ids.length; i++) {
+            // tag every other image, so the filter can be checked
+            ids[i] = upload("N" + i, TestImages.png(new Color(40 * i, 90, 160), 60, 40),
+                    "tags", i % 2 == 0 ? "even" : "odd");
+        }
+
+        mvc.perform(get("/api/images/{id}/neighbors", ids[2]))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.older[*].id", contains(ids[1], ids[0])))
+                .andExpect(jsonPath("$.newer[*].id", contains(ids[3], ids[4])));
+
+        anonymousMvc.perform(get("/api/images/{id}/neighbors", ids[0]).param("count", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.older", empty()))
+                .andExpect(jsonPath("$.newer[*].id", contains(ids[1])));
+
+        // within the gallery's filters
+        mvc.perform(get("/api/images/{id}/neighbors", ids[2]).param("tags", "even"))
+                .andExpect(jsonPath("$.older[*].id", contains(ids[0])))
+                .andExpect(jsonPath("$.newer[*].id", contains(ids[4])));
+
+        mvc.perform(get("/api/images/{id}/neighbors", "00000000-0000-7000-8000-000000000000"))
+                .andExpect(status().isNotFound());
+    }
+
     private BufferedImage fetch(String id, String size, String expectedType) throws Exception {
         byte[] bytes = mvc.perform(get("/api/images/{id}/file", id).param("size", size))
                 .andExpect(status().isOk())

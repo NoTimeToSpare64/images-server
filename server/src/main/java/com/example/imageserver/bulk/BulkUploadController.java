@@ -1,10 +1,13 @@
 package com.example.imageserver.bulk;
 
 import com.example.imageserver.bulk.BulkUploadDtos.BulkJobResponse;
+import com.example.imageserver.bulk.BulkUploadDtos.BulkLimitsResponse;
 import com.example.imageserver.bulk.BulkUploadDtos.BulkUploadRequest;
+import com.example.imageserver.processing.ImageProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.util.UUID;
@@ -27,9 +31,24 @@ import java.util.UUID;
 public class BulkUploadController {
 
     private final BulkUploadService service;
+    private final BulkLimitsResponse limits;
 
-    public BulkUploadController(BulkUploadService service) {
+    public BulkUploadController(BulkUploadService service, BulkUploadProperties bulk, ImageProperties images,
+                                @Value("${spring.servlet.multipart.max-file-size:1MB}") DataSize maxFileSize,
+                                @Value("${spring.servlet.multipart.max-request-size:10MB}") DataSize maxRequestSize) {
         this.service = service;
+        // the form fields besides the file are tiny; whichever multipart limit is lower decides
+        long maxZip = Math.min(maxFileSize.toBytes(), maxRequestSize.toBytes());
+        this.limits = new BulkLimitsResponse(maxZip, bulk.maxEntries(), bulk.maxTotalUncompressed().toBytes(),
+                images.maxFileSize().toBytes());
+    }
+
+    @GetMapping("/limits")
+    @Operation(summary = "Upload limits (administrators only)",
+            description = "Largest zip, most files per zip, largest total after extraction and largest image, "
+                    + "in bytes. The upload dialog checks a file against these before sending it.")
+    public BulkLimitsResponse limits() {
+        return limits;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

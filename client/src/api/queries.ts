@@ -14,6 +14,8 @@ import {
   ensureOk,
   type Character,
   type CharacterRequest,
+  type Comment,
+  type CommentRequest,
   type HomeResponse,
   type HomeSlot,
   type Image,
@@ -51,12 +53,27 @@ export const queryKeys = {
   character: (id: string) => ['characters', 'detail', id] as const,
   tags: (search: string) => ['tags', search] as const,
   analytics: (p: AnalyticsParams) => ['analytics', p] as const,
+  comments: (imageId: string) => ['comments', imageId] as const,
+  image: (id: string) => ['images', 'one', id] as const,
+  imageNeighbors: (id: string, f: ImageFilters) => ['images', 'neighbors', id, f] as const,
 }
 
 /** A period of days, both inclusive (YYYY-MM-DD) */
 export interface AnalyticsParams {
   from: string
   to: string
+}
+
+/** The gallery filters as API query parameters (without sorting and paging) */
+function filterParams(f: ImageFilters) {
+  return {
+    search: f.search || undefined,
+    characterId: f.characterIds.length ? f.characterIds : undefined,
+    tags: f.tags.length ? f.tags : undefined,
+    favorite: f.favorite || undefined,
+    takenFrom: f.takenFrom ?? undefined,
+    takenTo: f.takenTo ?? undefined,
+  }
 }
 
 export function useImages(filters: MaybeRefOrGetter<ImageFilters>) {
@@ -69,12 +86,7 @@ export function useImages(filters: MaybeRefOrGetter<ImageFilters>) {
           signal,
           params: {
             query: {
-              search: f.search || undefined,
-              characterId: f.characterIds.length ? f.characterIds : undefined,
-              tags: f.tags.length ? f.tags : undefined,
-              favorite: f.favorite || undefined,
-              takenFrom: f.takenFrom ?? undefined,
-              takenTo: f.takenTo ?? undefined,
+              ...filterParams(f),
               sort: [f.sort],
               page: f.page,
               size: f.size,
@@ -217,6 +229,50 @@ export function useSetHomeSlot() {
 
 // ---------- tags and images ----------
 
+/** Comments on an image, oldest first. */
+export function useComments(imageId: MaybeRefOrGetter<string | null | undefined>) {
+  return useQuery({
+    queryKey: computed(() => queryKeys.comments(toValue(imageId) ?? '')),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/images/{id}/comments', {
+          params: { path: { id: toValue(imageId)! } },
+          signal,
+        }),
+      ),
+    enabled: computed(() => !!toValue(imageId)),
+  })
+}
+
+/** POST /api/images/{id}/comments: anyone (with a name); shown right away. */
+export function useAddComment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ imageId, body }: { imageId: string; body: CommentRequest }) =>
+      unwrap(
+        await api.POST('/api/images/{id}/comments', { params: { path: { id: imageId } }, body }),
+      ),
+    onSuccess: (comment) =>
+      queryClient.setQueryData<Comment[]>(queryKeys.comments(comment.imageId), (list) => [
+        ...(list ?? []),
+        comment,
+      ]),
+  })
+}
+
+/** DELETE /api/comments/{id} (administrators only). */
+export function useDeleteComment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (comment: Comment) =>
+      ensureOk(await api.DELETE('/api/comments/{id}', { params: { path: { id: comment.id } } })),
+    onSuccess: (_, comment) =>
+      queryClient.setQueryData<Comment[]>(queryKeys.comments(comment.imageId), (list) =>
+        (list ?? []).filter((c) => c.id !== comment.id),
+      ),
+  })
+}
+
 /** Visitor statistics (administrators only). */
 export function useAnalytics(params: MaybeRefOrGetter<AnalyticsParams>) {
   return useQuery({
@@ -227,6 +283,38 @@ export function useAnalytics(params: MaybeRefOrGetter<AnalyticsParams>) {
     // visits keep coming in: refresh when the admin comes back to the tab
     staleTime: 60_000,
     refetchOnWindowFocus: true,
+  })
+}
+
+/** A single image (the image page). */
+export function useImage(id: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => queryKeys.image(toValue(id))),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/images/{id}', { params: { path: { id: toValue(id) } }, signal })),
+  })
+}
+
+/** The images uploaded just before and after an image, within the gallery filters. */
+export function useImageNeighbors(
+  id: MaybeRefOrGetter<string>,
+  filters: MaybeRefOrGetter<ImageFilters>,
+  count = 2,
+) {
+  return useQuery({
+    queryKey: computed(() => queryKeys.imageNeighbors(toValue(id), toValue(filters))),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/images/{id}/neighbors', {
+          params: {
+            path: { id: toValue(id) },
+            query: { ...filterParams(toValue(filters)), count },
+          },
+          signal,
+        }),
+      ),
+    // keep the strip in place while the next image's neighbors load
+    placeholderData: keepPreviousData,
   })
 }
 

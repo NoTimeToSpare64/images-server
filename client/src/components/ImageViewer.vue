@@ -39,6 +39,7 @@ import { useAuth } from '@/stores/auth'
 import { SLIDESHOW_INTERVALS, useDisplayPrefs } from '@/stores/displayPrefs'
 
 import CharacterAvatar from './CharacterAvatar.vue'
+import ImageComments from './ImageComments.vue'
 
 // Admin dialogs: only downloaded when they are opened for the first time
 const ImageDeleteDialog = defineAsyncComponent(() => import('./ImageDeleteDialog.vue'))
@@ -128,7 +129,9 @@ const natural = computed(() => {
   if (i?.width && i.height) return { width: i.width, height: i.height }
   return loadedSize.value ?? { width: 1600, height: 1200 }
 })
-const padding = computed(() => (uiHidden.value ? 16 : 88))
+// Same margin with or without the buttons: they float over the image, so hiding them (H)
+// doesn't resize it.
+const padding = ref(16)
 const zp = useZoomPan(stage, natural, padding)
 
 const percent = computed(() => `${Math.round(zp.scale.value * 100)}%`)
@@ -475,6 +478,12 @@ function onKeydown(event: KeyboardEvent) {
   if (!isOpen.value || event.metaKey || event.ctrlKey || event.altKey) return
   // Keys typed in a dialog (edit form, confirmation) are not shortcuts for the viewer
   if (dialogOpen.value || (event.target as Element | null)?.closest?.('.v-overlay')) return
+  // Nor is typing a comment (Escape only leaves the field)
+  const target = event.target as HTMLElement | null
+  if (target?.closest?.('input, textarea, [contenteditable="true"]')) {
+    if (event.key === 'Escape') target.blur()
+    return
+  }
   const handled = true
   switch (event.key) {
     case 'Escape':
@@ -684,7 +693,8 @@ const imageStyle = computed(() => ({
           type="button"
           class="round"
           :class="{ active: showInfo }"
-          aria-label="Details (I)"
+          aria-label="Details and comments (I)"
+          title="Details and comments (I)"
           :aria-pressed="showInfo"
           @click="showInfo = !showInfo"
         >
@@ -837,6 +847,11 @@ const imageStyle = computed(() => ({
           <a :href="current.url" target="_blank" rel="noopener" class="original">
             Open original <v-icon :icon="mdiOpenInNew" size="14" />
           </a>
+          <!-- the viewer is always dark, also in the light theme (with-background also gives
+               the comments' own colors the dark theme; the background itself stays transparent) -->
+          <v-theme-provider theme="dark" with-background class="comments-theme">
+            <ImageComments :image-id="current.id" />
+          </v-theme-provider>
         </aside>
       </Transition>
     </div>
@@ -1205,5 +1220,8 @@ dd {
   .slide-progress {
     display: none;
   }
+}
+.comments-theme {
+  background: transparent;
 }
 </style>

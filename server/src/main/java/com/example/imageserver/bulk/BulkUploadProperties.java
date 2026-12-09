@@ -19,8 +19,8 @@ public record BulkUploadProperties(Integer maxEntries, DataSize maxTotalUncompre
                                    Integer queueCapacity, Duration keepFinishedJobs) {
 
     public BulkUploadProperties {
-        if (maxEntries == null) maxEntries = 1000;
-        if (maxTotalUncompressed == null) maxTotalUncompressed = DataSize.ofGigabytes(2);
+        if (maxEntries == null) maxEntries = 5000;
+        if (maxTotalUncompressed == null) maxTotalUncompressed = DataSize.ofGigabytes(20);
         if (parallelJobs == null) parallelJobs = 2;
         if (queueCapacity == null) queueCapacity = 10;
         if (keepFinishedJobs == null) keepFinishedJobs = Duration.ofHours(1);

@@ -16,6 +16,9 @@ const props = defineProps<{
   fit?: 'cover' | 'contain'
   /** 'lazy' for grids, 'eager' for an image that must be visible immediately */
   loading?: 'lazy' | 'eager'
+  /** Optional larger versions; the browser picks one for the displayed size */
+  srcset?: string
+  sizes?: string
 }>()
 
 const loaded = ref(false)
@@ -67,6 +70,8 @@ watch(() => props.blurhash, drawBlurhash)
     <img
       ref="img"
       :src="src"
+      :srcset="srcset"
+      :sizes="sizes"
       :alt="alt"
       :loading="loading ?? 'lazy'"
       decoding="async"

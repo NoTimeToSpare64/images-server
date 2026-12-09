@@ -16,6 +16,7 @@ import {
   DEFAULT_HIDDEN_CONTROLS,
   GALLERY_CONTROLS,
   type GalleryControl,
+  IMAGE_OPEN_OPTIONS,
   IMAGE_QUALITY_OPTIONS,
   LAYOUT_OPTIONS,
   MASONRY_COLUMN_OPTIONS,
@@ -37,8 +38,16 @@ const props = defineProps<{
 }>()
 
 const { filters, update: updateFilters, reset: resetFilters, activeCount } = useImageFilters()
-const { layout, masonryColumns, imageQuality, showName, showArtist, showDate, hiddenControls } =
-  storeToRefs(useDisplayPrefs())
+const {
+  layout,
+  masonryColumns,
+  imageQuality,
+  imageOpenMode,
+  showName,
+  showArtist,
+  showDate,
+  hiddenControls,
+} = storeToRefs(useDisplayPrefs())
 
 function scrollUp() {
   if (props.scrollOnChange) window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -218,28 +227,38 @@ const fieldDefaults = {
 
         <v-select v-if="shown('layout')" v-model="layout" :items="LAYOUT_OPTIONS" label="Layout" />
 
-        <v-select
-          v-if="shown('pageSize')"
-          class="narrow"
-          :model-value="filters.size"
-          :items="sizeItems"
-          label="Per page"
-          @update:model-value="update({ size: $event ?? filters.size })"
-        />
+        <div v-if="displayRowShown" class="row">
+          <v-select
+            v-if="shown('pageSize')"
+            class="narrow"
+            :model-value="filters.size"
+            :items="sizeItems"
+            label="Per page"
+            @update:model-value="update({ size: $event ?? filters.size })"
+          />
 
-        <v-select
-          v-if="shown('columns') && layout === 'masonry'"
-          class="narrow"
-          v-model="masonryColumns"
-          :items="MASONRY_COLUMN_OPTIONS"
-          label="Columns"
-        />
+          <v-select
+            v-if="shown('columns') && layout === 'masonry'"
+            class="narrow"
+            v-model="masonryColumns"
+            :items="MASONRY_COLUMN_OPTIONS"
+            label="Columns"
+          />
+        </div>
+      </div>
 
+      <div class="row display">
         <v-select
           v-if="shown('quality')"
           v-model="imageQuality"
           :items="IMAGE_QUALITY_OPTIONS"
           label="Image quality"
+        />
+        <v-select
+          v-if="shown('openMode')"
+          v-model="imageOpenMode"
+          :items="IMAGE_OPEN_OPTIONS"
+          label="Open images in"
         />
       </div>
 

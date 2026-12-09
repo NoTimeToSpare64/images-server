@@ -84,6 +84,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 problem(HttpStatus.CONTENT_TOO_LARGE, "File too large", "The file is larger than allowed"));
     }
 
+    @ExceptionHandler(TooManyRequestsException.class)
+    ProblemDetail tooManyRequests(TooManyRequestsException ex) {
+        return problem(HttpStatus.TOO_MANY_REQUESTS, "Too many requests", ex.getMessage());
+    }
+
     @ExceptionHandler(ServiceBusyException.class)
     ProblemDetail busy(ServiceBusyException ex) {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service busy", ex.getMessage());

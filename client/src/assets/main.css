@@ -6,6 +6,23 @@
   --content-padding: clamp(1rem, 4vw, 2rem);
 }
 
+/* Green cards: the home page and the image page */
+.v-theme--dark {
+  --card-bg: #166534;
+  --card-border: #22c55e;
+  --card-text: rgb(var(--v-theme-on-background));
+  --card-text-muted: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
+  --card-link: rgb(var(--v-theme-primary));
+}
+
+.v-theme--light {
+  --card-bg: #dcfce7;
+  --card-border: #16a34a;
+  --card-text: #052e16;
+  --card-text-muted: #14532d;
+  --card-link: #166534;
+}
+
 html,
 body,
 .v-application,

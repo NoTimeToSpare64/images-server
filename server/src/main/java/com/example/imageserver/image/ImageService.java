@@ -8,6 +8,7 @@ import com.example.imageserver.common.NotFoundException;
 import com.example.imageserver.common.PageResponse;
 import com.example.imageserver.common.SortSanitizer;
 import com.example.imageserver.image.Image.FileKeys;
+import com.example.imageserver.image.ImageDtos.ImageNeighbors;
 import com.example.imageserver.image.ImageDtos.ImageRequest;
 import com.example.imageserver.image.ImageDtos.ImageResponse;
 import com.example.imageserver.image.ImageDtos.ImageSearch;
@@ -37,6 +38,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
@@ -86,6 +88,36 @@ public class ImageService {
 
     public ImageResponse get(UUID id) {
         return toResponse(find(id));
+    }
+
+    /** Most neighbors per side for {@link #neighbors}. */
+    static final int MAX_NEIGHBORS = 10;
+
+    /**
+     * The {@code count} images uploaded just before and just after an image, among the images
+     * matching the filters (the image itself does not need to match them). Equal upload times are
+     * ordered by id, so every image has exactly one place in the order.
+     */
+    public ImageNeighbors neighbors(UUID id, ImageSearch s, int count) {
+        Image current = find(id);
+        PageRequest first = PageRequest.of(0, Math.clamp(count, 1, MAX_NEIGHBORS));
+        Instant createdAt = current.getCreatedAt();
+        Specification<Image> filter = specification(s);
+
+        Specification<Image> before = (root, query, cb) -> cb.or(
+                cb.lessThan(root.get("createdAt"), createdAt),
+                cb.and(cb.equal(root.get("createdAt"), createdAt), cb.lessThan(root.<UUID>get("id"), id)));
+        Specification<Image> after = (root, query, cb) -> cb.or(
+                cb.greaterThan(root.get("createdAt"), createdAt),
+                cb.and(cb.equal(root.get("createdAt"), createdAt), cb.greaterThan(root.<UUID>get("id"), id)));
+
+        List<ImageResponse> older = images.findAll(filter.and(before),
+                        first.withSort(Sort.by(Sort.Direction.DESC, "createdAt", "id")))
+                .map(this::toResponse).getContent();
+        List<ImageResponse> newer = images.findAll(filter.and(after),
+                        first.withSort(Sort.by(Sort.Direction.ASC, "createdAt", "id")))
+                .map(this::toResponse).getContent();
+        return new ImageNeighbors(older, newer);
     }
 
     /**

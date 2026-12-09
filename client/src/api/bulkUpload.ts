@@ -1,4 +1,12 @@
-import { api, ApiError, type BulkJob, type Image, notifyUnauthorized, unwrap } from './client'
+import {
+  api,
+  ApiError,
+  type BulkJob,
+  type BulkLimits,
+  type Image,
+  notifyUnauthorized,
+  unwrap,
+} from './client'
 import { csrfHeaders } from './csrf'
 
 export interface BulkUploadOptions {
@@ -37,7 +45,18 @@ function postForm<T>(
         reject(new ApiError(xhr.response, xhr.status))
       }
     }
-    xhr.onerror = () => reject(new ApiError({ detail: 'The server is unreachable' }, 0))
+    // No response at all: the server is down, or it closed the connection while the file was
+    // still being sent (e.g. a zip above its limit, which the upload dialog normally catches first)
+    xhr.onerror = () =>
+      reject(
+        new ApiError(
+          {
+            detail:
+              'The upload was interrupted: the server is unreachable or closed the connection',
+          },
+          0,
+        ),
+      )
     xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'))
 
     options.signal?.addEventListener('abort', () => xhr.abort(), { once: true })
@@ -86,6 +105,11 @@ export function nameFromFilename(filename: string): string {
   const base = dot > 0 ? filename.slice(0, dot) : filename
   const name = base.replaceAll('_', ' ').replace(/\s+/g, ' ').trim() || 'Image'
   return name.slice(0, 200)
+}
+
+/** The server's upload limits (in bytes), so a file can be refused before it is sent. */
+export async function fetchBulkLimits(): Promise<BulkLimits> {
+  return unwrap(await api.GET('/api/images/bulk/limits'))
 }
 
 export async function getBulkJob(id: string): Promise<BulkJob> {

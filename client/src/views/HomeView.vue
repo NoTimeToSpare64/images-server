@@ -205,23 +205,7 @@ const isSaving = (slot: HomeSlot) =>
 </template>
 
 <style scoped>
-
-.home {
-  --home-card-bg: #166534;
-  --home-card-border: #22c55e;
-  --home-card-text: rgb(var(--v-theme-on-background));
-  --home-card-text-muted: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
-  --home-link: rgb(var(--v-theme-primary));
-}
-
-.v-theme--light .home {
-  --home-card-bg: #dcfce7;
-  --home-card-border: #16a34a;
-  --home-card-text: #052e16;
-  --home-card-text-muted: #14532d;
-  --home-link: #166534;
-}
-
+/* card colors (--card-*): main.css, shared with the image page */
 .home {
   --radius: 1rem;
   --gap: clamp(1rem, 2.5vw, 1.5rem);
@@ -233,9 +217,9 @@ const isSaving = (slot: HomeSlot) =>
 .card {
   margin: 0;
   border-radius: var(--radius);
-  border: 2px solid var(--home-card-border);
-  background: var(--home-card-bg);
-  color: var(--home-card-text);
+  border: 2px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--card-text);
   padding: clamp(1.25rem, 2.5vw, 1.5rem) clamp(1.25rem, 2.5vw, 1.5rem);
 }
 
@@ -256,7 +240,7 @@ h2 {
 
 p {
   margin: 0 0 0.9rem;
-  color: var(--home-card-text-muted);
+  color: var(--card-text-muted);
 }
 
 p:last-of-type {
@@ -291,7 +275,7 @@ p:last-of-type {
 }
 
 .empty .v-btn {
-  color: var(--home-link);
+  color: var(--card-link);
 }
 
 .slot-btn {
@@ -309,7 +293,7 @@ p:last-of-type {
   align-items: center;
   gap: 0.25rem;
   margin-top: 1rem;
-  color: var(--home-link);
+  color: var(--card-link);
   text-decoration: none;
 }
 

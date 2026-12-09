@@ -1,11 +1,11 @@
 package com.example.imageserver.analytics;
 
 import com.example.imageserver.common.BadRequestException;
+import com.example.imageserver.common.RateLimiter;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,7 +58,7 @@ class AnalyticsUnitTest {
 
     @Test
     void limitsVisitsPerAddressPerMinute() {
-        var limiter = new VisitRateLimiter(new AnalyticsProperties(true, Duration.ofDays(90), 2, ZoneOffset.UTC));
+        var limiter = new RateLimiter(2, Duration.ofMinutes(1));
         long minute = 60_000L * 1000;
         assertThat(limiter.tryAcquire("a", minute)).isTrue();
         assertThat(limiter.tryAcquire("a", minute + 1)).isTrue();

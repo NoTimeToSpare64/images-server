@@ -50,6 +50,9 @@ export type Tag = components['schemas']['TagResponse']
 export type ImageRequest = components['schemas']['ImageRequest']
 export type ImagePage = components['schemas']['PageResponseImageResponse']
 export type Analytics = components['schemas']['AnalyticsResponse']
+export type Comment = components['schemas']['CommentResponse']
+export type ImageNeighbors = components['schemas']['ImageNeighbors']
+export type CommentRequest = components['schemas']['CommentRequest']
 export type NamedCount = components['schemas']['NamedCount']
 
 /** Error format of the server (RFC 9457 Problem Details). */
@@ -97,4 +100,5 @@ export function ensureOk(result: { error?: unknown; response: Response }): void 
 }
 
 export type BulkJob = components['schemas']['BulkJobResponse']
+export type BulkLimits = components['schemas']['BulkLimitsResponse']
 export type BulkFileResult = components['schemas']['FileResult']
